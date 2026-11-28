@@ -1,0 +1,5 @@
+{
+  "name": "pins",
+  "version": "{{VERSION}}",
+  "description": "Pin questions, approvals and notes for the user into the pins TUI next to Claude Code, and hear when the user resolves them."
+}

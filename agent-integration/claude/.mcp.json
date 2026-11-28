@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pins": {
+      "command": "{{PINS_JSON}}",
+      "args": ["mcp"]
+    }
+  }
+}

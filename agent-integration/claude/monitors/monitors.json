@@ -1,0 +1,8 @@
+[
+  {
+    "name": "watch",
+    "command": "{{PINS_SHELL_JSON}} watch",
+    "description": "what the user did in the pins TUI",
+    "when": "on-skill-invoke:pins:pins"
+  }
+]
