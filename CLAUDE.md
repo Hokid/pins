@@ -15,6 +15,7 @@ go vet ./... && gofmt -l .
 GOOS=darwin go build ./...                    # the macOS process lookup only builds there
 go test ./internal/store -run '^TestName$'    # single test
 PINS_HOME=$(mktemp -d) go run ./cmd/pins      # TUI against a throwaway data directory
+git config core.hooksPath .githooks           # once per clone: commits on main write CHANGELOG.md (see Changelog)
 ```
 
 ## Architecture
@@ -95,6 +96,25 @@ PINS_HOME=$(mktemp -d) go run ./cmd/pins      # TUI against a throwaway data dir
   them. It describes the same steps as the help's `Getting started:` section (in "Using pins with your agent") and
   the same limits of the agent setups (in its introduction), so a change to one updates the other.
 - Unix only (Linux, macOS). No Windows code paths or build tags.
+
+## Changelog
+
+`CHANGELOG.md` has an entry for every commit on `main`. The git hooks in `.githooks/` write it from the commit
+message, so a normal commit never edits the file by hand:
+
+- Before committing to main, check that `git config core.hooksPath` prints `.githooks`; set it if it doesn't. After
+  the commit, `git show --stat HEAD` must list `CHANGELOG.md`.
+- The commit message is the entry. The subject becomes a `###` heading under the day's `## yyyy-mm-dd`, and the body
+  is copied as is, minus trailers. Write both for someone reading the changelog.
+- The changelog ships with the public release, so a commit message on main names nothing that `git archive` leaves
+  out (paths marked `export-ignore`). A commit that changes only such paths gets no entry.
+- `post-commit` rewrites the new commit to include the entry, so the hash `git commit` prints is stale; read it from
+  `git log -1`. Amending the message on main rewrites the entry as well.
+- Merges into main log the merged commits, not the merge: a merge commit gets them added, and a fast-forward gets a
+  follow-up `Update changelog` commit. Commits on other branches get no entry.
+- A commit that changes `CHANGELOG.md` itself gets no generated entry. That is how to write one by hand.
+- The hook skips, and says so, when `CHANGELOG.md` has uncommitted changes or a multi-commit cherry-pick or revert is
+  running. Catch up with `.githooks/changelog.sh add <commit>...`, then commit the file.
 
 ## Terminology and wording
 
