@@ -11,7 +11,8 @@ import (
 
 // Settings are the human's TUI preferences, shared by every session.
 type Settings struct {
-	Bell bool `json:"bell"`
+	Bell         bool `json:"bell"`
+	CopyOnSelect bool `json:"copy_on_select"`
 }
 
 const settingsFile = "settings.json"

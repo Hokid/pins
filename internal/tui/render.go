@@ -85,8 +85,15 @@ func (m *model) renderPin(n int, text string, state pinState) ([]string, []regio
 	width := m.pinWidth()
 	body := m.markdown(n, text, width-4)
 	hidden := max(len(body)-pinLines, 0)
-	return drawPin(n, body[:len(body)-hidden], hidden, width, state)
+	body = body[:len(body)-hidden]
+	if m.sel != nil && !m.sel.inView && m.sel.n == n {
+		body = m.sel.highlight(body)
+	}
+	return drawPin(n, body, hidden, width, state)
 }
+
+// pinTextX is the screen column where a pin's text starts in the list: after the margin, the border and a space.
+const pinTextX = 3
 
 // drawPin draws pin n with the given body lines in a bordered box width columns wide, with its number and the
 // Resolve button in the top border, and the count of hidden lines in the bottom one. Each line starts with a column

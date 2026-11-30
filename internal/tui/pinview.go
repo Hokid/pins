@@ -50,6 +50,9 @@ func (v *pinView) scrollBy(m *model, delta int) {
 func (v *pinView) box(m *model) []string {
 	lines := v.lines(m)
 	hints, rows := v.layout(m, len(lines))
+	if s := m.sel; s != nil && s.inView && s.n == v.n {
+		lines = s.highlight(lines)
+	}
 	label := ""
 	if len(lines) > rows {
 		s := min(v.scroll, len(lines)-rows)

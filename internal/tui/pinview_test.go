@@ -115,6 +115,7 @@ func TestClick_DoubleClickOnAnyPinOpensIt(t *testing.T) {
 	u.click("two", "two")
 	afterTwo := u.screen()
 	u.press("esc")
+	focusedTwo := u.focused(2)
 	at = at.Add(time.Second)
 	u.click("one", "one")
 	at = at.Add(time.Second)
@@ -124,7 +125,7 @@ func TestClick_DoubleClickOnAnyPinOpensIt(t *testing.T) {
 	if afterOne {
 		t.Error("a single click opened the full view")
 	}
-	if !strings.Contains(afterTwo, "╭─ #2 ") || !strings.Contains(afterTwo, "Esc close") || !u.focused(2) {
+	if !strings.Contains(afterTwo, "╭─ #2 ") || !strings.Contains(afterTwo, "Esc close") || !focusedTwo {
 		t.Errorf("a double click on unfocused #2 should open it and focus it:\n%s", afterTwo)
 	}
 	if afterSlow {
@@ -204,18 +205,6 @@ func TestDialogs_WrapTheirHintsToFitANarrowPane(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestPinView_ShowsAnEditMadeWhileItIsOpen(t *testing.T) {
-	u := open(t, "Which database?")
-	u.press("o")
-
-	if err := u.store.Edit(u.id, 1, "Which database: Postgres or SQLite?"); err != nil {
-		t.Fatal(err)
-	}
-	u.refresh()
-
-	u.wantOnScreen("╭─ #1 edited ", "Postgres or SQLite?")
 }
 
 // messageOpen reports whether the message dialog is on screen.
@@ -302,6 +291,18 @@ func TestMessage_StaysOpenWhenTheFullPinAboveItIsResolvedElsewhere(t *testing.T)
 	if u.pinViewOpen() || u.messageOpen() {
 		t.Errorf("Esc left a dialog open:\n%s", u.screen())
 	}
+}
+
+func TestPinView_ShowsAnEditMadeWhileItIsOpen(t *testing.T) {
+	u := open(t, "Which database?")
+	u.press("o")
+
+	if err := u.store.Edit(u.id, 1, "Which database: Postgres or SQLite?"); err != nil {
+		t.Fatal(err)
+	}
+	u.refresh()
+
+	u.wantOnScreen("╭─ #1 edited ", "Postgres or SQLite?")
 }
 
 func TestDialogs_DrawTheirHintsInsideTheBoxUnderADivider(t *testing.T) {

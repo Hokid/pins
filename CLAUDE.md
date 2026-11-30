@@ -43,11 +43,15 @@ git config core.hooksPath .githooks           # once per clone: commits on main 
 - **Resumed conversations:** the plugin's SessionStart hook (`pins session-start`) links the sessions a resumed
   conversation used (read from its transcript) to the new Claude Code process and wakes the agent to load the skill,
   which starts the watcher; after `/clear` it drops the links.
-- **TUI** (`internal/tui`): rereads the session from the store every 250 ms, so agents' `pins add`/`resolve` show up
-  without any notification channel. A pin shows at most `pinLines` lines; the full text opens in a dialog
-  (`pinview.go`). Dialogs (message, full pin, help) are drawn over the screen by `overlay`, and `View` dims
-  everything behind an open one. Clickable areas (Resolve, pin numbers) are recorded while laying out the pins and matched against the
-  click after subtracting the scroll offset; Lip Gloss's compositor hit-testing isn't used because the body scrolls.
+- **TUI** (`internal/tui`): rereads the session from the store every 250 ms, so agents' `pins add`/`edit`/`resolve`
+  show up without any notification channel; a pin whose text changed meanwhile is marked `edited` until the TUI
+  closes. A pin shows at most `pinLines` lines; the full text opens in a dialog (`pinview.go`). Dialogs (message, full
+  pin, help) are drawn over the screen by `overlay`, and `View` dims everything behind an open one; a message dialog
+  opened from the full pin keeps a link back to it and is drawn under it by `stack`. Copy on select
+  (`selection.go`) maps the pointer to a line and column of a pin's rendered text, in the list or the full pin, and
+  copies the plain text between the press and the release. Clickable areas (Resolve, pin numbers) are recorded while
+  laying out the pins and matched against the click after subtracting the scroll offset; Lip Gloss's compositor
+  hit-testing isn't used because the body scrolls.
   Glamour's document margin is turned off, since pins supply their own padding. The help dialog's screen guide draws
   its sample screen with the same `headerLine`, `drawPin` and `footerLine` functions as the real screen, so it can't
   drift from it.

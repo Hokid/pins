@@ -7,6 +7,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/hokid/pins/internal/store"
 )
 
 // helpButton opens the help dialog; the footer always starts with it.
@@ -122,15 +124,18 @@ func shortcutsColumn() []string {
 		{"c", "copy the session ID"},
 		{"y", "copy the pin number"},
 		{"b", "turn the bell on/off"},
+		{"s", "turn copy on select on/off"},
 		{"?", "this help"},
 		{"q", "quit"},
 	}
 	mouse := [][2]string{
+		{"click a pin", "focus it"},
 		{"click Resolve", "resolve that pin"},
 		{"click #N", "copy the pin number"},
 		{"click the ID", "copy the session ID"},
 		{"click Help", "this help"},
 		{"double-click", "open the pin in full"},
+		{"drag on text", "copy it (copy on select)"},
 		{"wheel", "scroll"},
 	}
 	// One second column for both tables, so they read as one list.
@@ -174,7 +179,7 @@ func guideColumn() []string {
 	// The ✓ follows the corner, the border and a space; Resolve is the pin's second clickable region.
 	lines = append(lines, markerRow(6, 1+ansi.StringWidth("╭─ "), regions[1].x0))
 	lines = append(lines, selected...)
-	lines = append(lines, footerLine(guideWidth, "Copied #2", false)+markerStyle.Render("8"), "")
+	lines = append(lines, footerLine(guideWidth, "", store.Settings{})+markerStyle.Render("8"), "")
 
 	for _, l := range []string{
 		"1 Session ID: click it or press c to copy",
@@ -187,8 +192,9 @@ func guideColumn() []string {
 		"6 ✓ marks a selected pin; #2 is its number,",
 		"  click it to copy; edited: its text changed",
 		"7 Resolve this pin only",
-		"8 Footer: this help, what your last action",
-		"  did, and whether the bell is on",
+		"8 Footer: this help, whether copy on select",
+		"  and the bell are on, and for a moment what",
+		"  your last action did",
 		fmt.Sprintf("9 A pin shows up to %d lines: o or a", pinLines),
 		"  double-click opens the whole pin",
 	} {

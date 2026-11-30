@@ -49,11 +49,12 @@ type model struct {
 	confirmQuit   bool                   // the discard question of a memory session is showing
 	dialog        dialog                 // the dialog open over the screen, or nil
 	lastClick     click                  // the previous click on a pin, to tell a double click
+	sel           *selection             // the text being dragged over, or just copied, while copy on select is on
 	now           func() time.Time
 	watcherCount  func() int // how many watchers follow the session's events; nil counts none
 	watchers      int
 	scroll        int // first body line on screen
-	bell          bool
+	settings      store.Settings
 	footer        string
 	footerSeq     int
 	width, height int
@@ -87,7 +88,7 @@ func newModel(st *store.Store, sess Session, fx effects, opts ...Option) (*model
 	}
 	m := &model{
 		store: st, sess: sess, fx: fx, selected: map[int]bool{}, edited: map[int]bool{},
-		pins: pins, bell: settings.Bell, dark: true, mdCache: map[string]rendered{}, now: time.Now,
+		pins: pins, settings: settings, dark: true, mdCache: map[string]rendered{}, now: time.Now,
 	}
 	for _, opt := range opts {
 		opt(m)
@@ -154,13 +155,17 @@ func (m *model) reload() tea.Cmd {
 	var cmd tea.Cmd
 	if len(pins) > 0 && pins[len(pins)-1].N > m.highest {
 		m.highest = pins[len(pins)-1].N
-		if m.bell {
+		if m.settings.Bell {
 			cmd = m.fx.Bell()
 		}
 	}
 	for _, p := range pins {
 		if i := indexOf(m.pins, p.N); i >= 0 && m.pins[i].Text != p.Text {
 			m.edited[p.N] = true
+			// A selection's ends are lines and columns of the old text.
+			if m.sel != nil && m.sel.n == p.N {
+				m.sel = nil
+			}
 		}
 	}
 	if old := m.focusN; indexOf(pins, old) < 0 {
@@ -178,6 +183,9 @@ func (m *model) reload() tea.Cmd {
 		}
 	}
 	m.pins = pins
+	if m.sel != nil && indexOf(pins, m.sel.n) < 0 {
+		m.sel = nil
+	}
 	switch d := m.dialog.(type) {
 	case *pinView:
 		if indexOf(pins, d.n) < 0 {
@@ -215,9 +223,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, d.update(msg)
 		}
 	case tea.MouseClickMsg:
-		if msg.Mouse().Button == tea.MouseLeft && m.dialog == nil {
-			return m, m.onClick(msg.Mouse().X, msg.Mouse().Y)
+		if msg.Mouse().Button == tea.MouseLeft {
+			return m, m.onPress(msg.Mouse().X, msg.Mouse().Y)
 		}
+	case tea.MouseMotionMsg:
+		m.dragTo(msg.Mouse().X, msg.Mouse().Y)
+	case tea.MouseReleaseMsg:
+		return m, m.endDrag(msg.Mouse().X, msg.Mouse().Y)
 	case tea.MouseWheelMsg:
 		switch delta := wheelDelta(msg.Mouse().Button); {
 		case m.dialog != nil:
@@ -238,6 +250,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *model) prompting() bool { return m.confirmQuit || len(m.idle) > 0 }
 
 func (m *model) onKey(msg tea.KeyPressMsg) tea.Cmd {
+	m.sel = nil
 	if m.dialog != nil {
 		return m.dialog.onKey(m, msg)
 	}
@@ -301,6 +314,8 @@ func (m *model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	case "b":
 		return m.toggleBell()
+	case "s":
+		return m.toggleCopyOnSelect()
 	case "?":
 		m.dialog = &helpDialog{}
 	case "o":
@@ -317,14 +332,25 @@ func (m *model) copy(text string) tea.Cmd {
 
 // toggleBell turns the new-pin bell on or off and saves the choice for later runs.
 func (m *model) toggleBell() tea.Cmd {
-	m.bell = !m.bell
-	if err := m.store.SaveSettings(store.Settings{Bell: m.bell}); err != nil {
+	m.settings.Bell = !m.settings.Bell
+	return m.saveSettings("Bell", m.settings.Bell)
+}
+
+// toggleCopyOnSelect turns copy on select on or off and saves the choice for later runs.
+func (m *model) toggleCopyOnSelect() tea.Cmd {
+	m.settings.CopyOnSelect = !m.settings.CopyOnSelect
+	return m.saveSettings("Copy on select", m.settings.CopyOnSelect)
+}
+
+// saveSettings stores the settings after the toggle called name changed, and confirms its new state.
+func (m *model) saveSettings(name string, on bool) tea.Cmd {
+	if err := m.store.SaveSettings(m.settings); err != nil {
 		return m.flashErr(err)
 	}
-	if m.bell {
-		return m.flash("Bell on")
+	if on {
+		return m.flash(name + " on")
 	}
-	return m.flash("Bell off")
+	return m.flash(name + " off")
 }
 
 // answerIdlePrompt handles a key on the idle-sessions prompt: y deletes them, n (the default) keeps them for
@@ -576,7 +602,7 @@ func (m *model) View() tea.View {
 	}
 	lines := []string{m.header(), ""}
 	lines = append(lines, m.window(body)...)
-	lines = append(lines, footerLine(m.width, m.footer, m.bell))
+	lines = append(lines, footerLine(m.width, m.footer, m.settings))
 	if m.dialog != nil {
 		// Behind a dialog nothing reacts, so it is drawn without its colours, as disabled.
 		for i, l := range lines {
@@ -678,6 +704,10 @@ func (m *model) onClick(x, y int) tea.Cmd {
 			n = m.pins[i].N
 		}
 	}
+	if n > 0 {
+		// Not scrolled into view: the pin is under the pointer already, and a drag may be starting on it.
+		m.focusN = n
+	}
 	// The second click of a double click opens the pin instead of acting again.
 	now := m.now()
 	if n > 0 && m.lastClick.n == n && now.Sub(m.lastClick.at) <= doubleClick {
@@ -720,20 +750,27 @@ func (m *model) window(body []string) []string {
 }
 
 // footerLine lays out a footer width columns wide: the Help button and the last action's confirmation on the left,
-// the bell's state at the right edge.
-func footerLine(width int, message string, bell bool) string {
-	state := "bell: off"
-	if bell {
-		state = "bell: on"
-	}
+// the states of copy on select and the bell at the right edge. A narrow pane drops the state of copy on select first,
+// as the header cuts its left part, and then the bell's.
+func footerLine(width int, message string, settings store.Settings) string {
 	l := " " + helpButton
 	if message != "" {
 		l += "  " + message
 	}
-	room := width - 1 - ansi.StringWidth(state) - 2
-	if ansi.StringWidth(l) > room {
-		// A confirmation lasts seconds, so it takes the bell's place rather than being cut.
-		return ansi.Truncate(l, max(width-1, 0), "…")
+	bell := onOff("bell", settings.Bell)
+	for _, state := range []string{onOff("copy on select", settings.CopyOnSelect) + headerSep + bell, bell} {
+		if room := width - 1 - ansi.StringWidth(state) - 2; ansi.StringWidth(l) <= room {
+			return l + strings.Repeat(" ", room-ansi.StringWidth(l)+2) + dimStyle.Render(state) + " "
+		}
 	}
-	return l + strings.Repeat(" ", room-ansi.StringWidth(l)+2) + dimStyle.Render(state) + " "
+	// A confirmation lasts seconds, so it takes the states' place rather than being cut.
+	return ansi.Truncate(l, max(width-1, 0), "…")
+}
+
+// onOff formats a toggle's state, e.g. "bell: off".
+func onOff(name string, on bool) string {
+	if on {
+		return name + ": on"
+	}
+	return name + ": off"
 }

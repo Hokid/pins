@@ -260,6 +260,9 @@ func (u *ui) footer() string {
 	return lines[len(lines)-1]
 }
 
+// toggles is the footer's right edge with copy on select and the bell off.
+const toggles = "copy on select: off · bell: off"
+
 func TestFooter_ShowsTheHelpButtonWithConfirmationsBesideItUntilTheyTimeOut(t *testing.T) {
 	u := open(t, "one", "two")
 	plain := u.footer()
@@ -272,10 +275,11 @@ func TestFooter_ShowsTheHelpButtonWithConfirmationsBesideItUntilTheyTimeOut(t *t
 	u.expireFooter(u.m.footerSeq)
 	after := u.footer()
 
-	if !strings.HasPrefix(plain, " [ ? Help ]  ") || !strings.HasSuffix(plain, "  bell: off ") ||
-		strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(plain, " [ ? Help ]"), "bell: off ")) != "" {
-		t.Errorf("footer = %q, want the Help button and the bell's state at the right edge", plain)
+	if !strings.HasPrefix(plain, " [ ? Help ]  ") || !strings.HasSuffix(plain, "  "+toggles+" ") ||
+		strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(plain, " [ ? Help ]"), toggles+" ")) != "" {
+		t.Errorf("footer = %q, want the Help button and the toggles' states at the right edge", plain)
 	}
+	// Beside a confirmation, a 60-column pane has room for the bell's state only.
 	if !strings.HasPrefix(during, " [ ? Help ]  Resolved #2") || !strings.HasSuffix(during, "  bell: off ") {
 		t.Errorf("footer while the second resolve's message shows = %q", during)
 	}
@@ -308,10 +312,11 @@ func TestHelp_InAWidePaneShowsTheShortcutsBesideTheScreenGuide(t *testing.T) {
 	u.press("?")
 
 	u.wantOnScreen(
-		"Keyboard shortcuts", "↑↓ j k", "move between pins", "r enter", "turn the bell on/off", "?", "this help",
-		"Mouse", "click Resolve", "resolve that pin", "click the ID", "wheel",
+		"Keyboard shortcuts", "↑↓ j k", "move between pins", "r enter", "turn the bell on/off",
+		"turn copy on select on/off", "?", "this help",
+		"Mouse", "click a pin", "focus it", "click Resolve", "resolve that pin", "click the ID", "drag on text", "wheel",
 		"cymbal ⧉", "1 selected", "2 open · 1 watcher", "Which database?", "✓ #2", "Approve the schema",
-		"[ ? Help ]  Copied #2",
+		"[ ? Help ]", toggles,
 		"1 Session ID: click it or press c to copy", "8 Footer: this help",
 	)
 	if line, _ := u.lineWith("Keyboard shortcuts"); !strings.Contains(line, "Screen guide") {
@@ -349,7 +354,7 @@ func TestHelp_ScrollsWhenThePaneIsTooShort(t *testing.T) {
 
 	u.press("?")
 	before := u.screen()
-	for range 10 {
+	for range 20 {
 		u.press("j")
 	}
 	after := u.screen()
@@ -418,7 +423,7 @@ func TestBell_ToggleIsShownAndRemembered(t *testing.T) {
 	if !saved.Bell {
 		t.Error("bell setting not saved")
 	}
-	if footer := u.footer(); !strings.HasSuffix(footer, "  bell: on ") {
+	if footer := u.footer(); !strings.HasSuffix(footer, " · bell: on ") {
 		t.Errorf("footer after reopening = %q, want the bell's state on at the right edge", footer)
 	}
 }
@@ -1293,6 +1298,16 @@ func TestHelp_ScrollsWithTheWheel(t *testing.T) {
 	}
 }
 
+func TestClick_OnAPinsTextFocusesIt(t *testing.T) {
+	u := open(t, "one", "two")
+
+	u.click("two", "two")
+
+	if !u.focused(2) {
+		t.Errorf("a click on #2's text didn't focus it:\n%s", u.screen())
+	}
+}
+
 func TestRefresh_MarksAPinEditedElsewhereAndShowsItsNewText(t *testing.T) {
 	u := open(t, "one", "two")
 
@@ -1304,6 +1319,22 @@ func TestRefresh_MarksAPinEditedElsewhereAndShowsItsNewText(t *testing.T) {
 	u.wantOnScreen("#2 edited ", "two, revised")
 	if strings.Contains(u.screen(), "#1 edited") {
 		t.Errorf("#1 is marked edited:\n%s", u.screen())
+	}
+}
+
+func TestFooter_DropsTheStateOfCopyOnSelectBeforeTheBells(t *testing.T) {
+	u := open(t, "one")
+
+	u.resize(60, 30)
+	wide := u.footer()
+	u.resize(40, 30)
+	narrow := u.footer()
+
+	if !strings.HasSuffix(wide, "  "+toggles+" ") {
+		t.Errorf("footer in 60 columns = %q, want both states", wide)
+	}
+	if !strings.HasSuffix(narrow, "  bell: off ") || strings.Contains(narrow, "copy on select") {
+		t.Errorf("footer in 40 columns = %q, want only the bell's state", narrow)
 	}
 }
 
