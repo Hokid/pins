@@ -147,6 +147,25 @@ var tools = []tool{
 		},
 	},
 	{
+		Name: "edit",
+		Description: "Replace the text of an open pin, keeping its number. The text is Markdown; make its first " +
+			"line a short summary.",
+		InputSchema: schema(map[string]any{
+			"session": sessionProp,
+			"number":  map[string]any{"type": "integer", "description": "the pin's number"},
+			"text":    map[string]any{"type": "string", "description": "the pin's new Markdown text"},
+		}, "session", "number", "text"),
+		command: func(a arguments) ([]string, string) {
+			if a.Number == nil {
+				return nil, "number"
+			}
+			if a.Text == "" {
+				return nil, "text"
+			}
+			return []string{"edit", "-s", a.Session, "--", strconv.Itoa(*a.Number), a.Text}, ""
+		},
+	},
+	{
 		Name:        "list",
 		Description: "List the session's open pins: #N and the first line of each.",
 		InputSchema: schema(map[string]any{"session": sessionProp}, "session"),
@@ -211,6 +230,7 @@ type arguments struct {
 	Session string `json:"session"`
 	Text    string `json:"text"`
 	Numbers []int  `json:"numbers"`
+	Number  *int   `json:"number"`
 	Skill   *int   `json:"skill"`
 	Memory  bool   `json:"memory"`
 }

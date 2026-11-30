@@ -10,7 +10,8 @@ import (
 type Session interface {
 	Add(text string) (int, error)
 	List() ([]store.Pin, error)
-	Resolve(n int) (wasOpen bool, err error)
+	Edit(n int, text string) error
+	Resolve(n int) (text string, wasOpen bool, err error)
 	Events(since int64) ([]store.Event, int64, error)
 }
 

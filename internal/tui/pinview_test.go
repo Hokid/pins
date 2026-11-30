@@ -92,7 +92,7 @@ func TestPinView_ClosesWhenThePinIsResolvedElsewhere(t *testing.T) {
 	u := open(t, "one", "two")
 	u.press("o")
 
-	if _, err := u.store.Resolve(u.id, 1); err != nil {
+	if _, _, err := u.store.Resolve(u.id, 1); err != nil {
 		t.Fatal(err)
 	}
 	u.refresh()
@@ -203,4 +203,16 @@ func TestDialogs_WrapTheirHintsToFitANarrowPane(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestPinView_ShowsAnEditMadeWhileItIsOpen(t *testing.T) {
+	u := open(t, "Which database?")
+	u.press("o")
+
+	if err := u.store.Edit(u.id, 1, "Which database: Postgres or SQLite?"); err != nil {
+		t.Fatal(err)
+	}
+	u.refresh()
+
+	u.wantOnScreen("╭─ #1 edited ", "Postgres or SQLite?")
 }

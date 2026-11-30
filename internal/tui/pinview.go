@@ -48,7 +48,11 @@ func (v *pinView) box(m *model) []string {
 	for len(lines) < rows {
 		lines = append(lines, "")
 	}
-	return drawLabelledBox(fmt.Sprintf("#%d", v.n), label, lines, m.pinViewWidth(), hints)
+	title := fmt.Sprintf("#%d", v.n)
+	if m.edited[v.n] {
+		title += " edited"
+	}
+	return drawLabelledBox(title, label, lines, m.pinViewWidth(), hints)
 }
 
 func (v *pinView) onKey(m *model, msg tea.KeyPressMsg) tea.Cmd {

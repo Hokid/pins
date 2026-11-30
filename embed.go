@@ -30,7 +30,7 @@ func sub(dir string) fs.FS {
 
 // SkillVersion is the version of the bundled skills. Bump it whenever agent-facing commands, tools, flags or output
 // change.
-const SkillVersion = 5
+const SkillVersion = 6
 
 // MinSkillVersion is the oldest skill whose instructions still work with this CLI. Raise it when a change breaks
 // what older skills tell agents to do; additive changes leave it alone.

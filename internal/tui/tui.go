@@ -26,7 +26,7 @@ type Session interface {
 	ID() string
 	Memory() bool
 	List() ([]store.Pin, error)
-	Resolve(n int) (wasOpen bool, err error)
+	Resolve(n int) (text string, wasOpen bool, err error)
 	Restore(p store.Pin) error
 	Record(e store.Event) error
 }
@@ -38,8 +38,9 @@ type model struct {
 	fx    effects
 
 	pins          []store.Pin
-	focusN        int // number of the focused pin; 0 when there are none
-	highest       int // highest pin number seen, to tell new pins from old
+	edited        map[int]bool // numbers of the pins whose text changed while the TUI was open
+	focusN        int          // number of the focused pin; 0 when there are none
+	highest       int          // highest pin number seen, to tell new pins from old
 	deleted       bool
 	notice        string
 	idle          []store.SessionSummary // idle sessions awaiting the delete prompt's answer
@@ -57,7 +58,7 @@ type model struct {
 	footerSeq     int
 	width, height int
 	dark          bool
-	mdCache       map[string][]string
+	mdCache       map[string]rendered
 }
 
 // Option configures the TUI.
@@ -85,8 +86,8 @@ func newModel(st *store.Store, sess Session, fx effects, opts ...Option) (*model
 		return nil, err
 	}
 	m := &model{
-		store: st, sess: sess, fx: fx, selected: map[int]bool{},
-		pins: pins, bell: settings.Bell, dark: true, mdCache: map[string][]string{}, now: time.Now,
+		store: st, sess: sess, fx: fx, selected: map[int]bool{}, edited: map[int]bool{},
+		pins: pins, bell: settings.Bell, dark: true, mdCache: map[string]rendered{}, now: time.Now,
 	}
 	for _, opt := range opts {
 		opt(m)
@@ -155,6 +156,11 @@ func (m *model) reload() tea.Cmd {
 		m.highest = pins[len(pins)-1].N
 		if m.bell {
 			cmd = m.fx.Bell()
+		}
+	}
+	for _, p := range pins {
+		if i := indexOf(m.pins, p.N); i >= 0 && m.pins[i].Text != p.Text {
+			m.edited[p.N] = true
 		}
 	}
 	if old := m.focusN; indexOf(pins, old) < 0 {
@@ -416,16 +422,20 @@ func (m *model) resolve(text string, nums ...int) tea.Cmd {
 		if i < 0 {
 			continue
 		}
-		wasOpen, err := m.sess.Resolve(n)
+		resolved, wasOpen, err := m.sess.Resolve(n)
 		if err != nil {
 			return m.flashErr(err)
 		}
 		if top < 0 || i < top {
 			top = i
 		}
-		// A pin someone else resolved in the meantime goes from the screen, but it isn't this action's to undo.
+		// A pin someone else resolved in the meantime goes from the screen, but it isn't this action's to undo. Undo
+		// restores the text the pin held when resolved: an agent may have edited it since the TUI last reread it.
 		if wasOpen {
-			step = append(step, m.pins[i])
+			if resolved != m.pins[i].Text {
+				m.edited[n] = true
+			}
+			step = append(step, store.Pin{N: n, Text: resolved})
 		}
 		m.pins = slices.Delete(m.pins, i, i+1)
 		delete(m.selected, n)

@@ -169,7 +169,7 @@ func guideColumn() []string {
 	focused[len(focused)-1] = padTo(focused[len(focused)-1], guideWidth) + markerStyle.Render("9")
 	lines = append(lines, focused...)
 
-	selected, regions := drawPin(2, []string{"Approve the schema"}, 0, guideWidth-2, pinState{selected: true})
+	selected, regions := drawPin(2, []string{"Approve the schema"}, 0, guideWidth-2, pinState{selected: true, edited: true})
 	// The ✓ follows the corner, the border and a space; Resolve is the pin's second clickable region.
 	lines = append(lines, markerRow(6, 1+ansi.StringWidth("╭─ "), regions[1].x0))
 	lines = append(lines, selected...)
@@ -184,7 +184,7 @@ func guideColumn() []string {
 		"  usually your agent. A message needs one",
 		"5 Focused pin: heavy border, ↑↓ moves focus",
 		"6 ✓ marks a selected pin; #2 is its number,",
-		"  click it to copy",
+		"  click it to copy; edited: its text changed",
 		"7 Resolve this pin only",
 		"8 Footer: this help, what your last action",
 		"  did, and whether the bell is on",

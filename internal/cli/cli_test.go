@@ -365,3 +365,54 @@ func TestRun_HelpPrintsUsageToStdout(t *testing.T) {
 		}
 	}
 }
+
+func TestEdit_ReplacesThePinsTextFromArgsOrStdin(t *testing.T) {
+	h := newHarness(t)
+	id := h.session()
+	h.ok("add", "-s", id, "Which database?")
+	h.ok("add", "-s", id, "Approve the schema")
+
+	fromArgs := h.ok("edit", "-s", id, "1", "Which database:", "Postgres or SQLite?")
+	h.stdin = "\n  Approve the new schema\n- users\n"
+	fromStdin := h.ok("edit", "-s", id, "#2")
+
+	if fromArgs != "#1 edited\n" || fromStdin != "#2 edited\n" {
+		t.Errorf("edit printed %q, %q, want %q, %q", fromArgs, fromStdin, "#1 edited\n", "#2 edited\n")
+	}
+	want := "#1 Which database: Postgres or SQLite?\n#2 Approve the new schema\n"
+	if got := h.ok("ls", "-s", id); got != want {
+		t.Errorf("ls = %q, want %q", got, want)
+	}
+}
+
+func TestEdit_FailsOnAResolvedPinOrEmptyText(t *testing.T) {
+	h := newHarness(t)
+	id := h.session()
+	h.ok("add", "-s", id, "one")
+	h.ok("add", "-s", id, "two")
+	h.ok("resolve", "-s", id, "1")
+
+	resolved := h.run("edit", "-s", id, "1", "one again")
+	empty := h.run("edit", "-s", id, "2", "  ")
+
+	if resolved.code != 1 || resolved.stderr != "pins: #1 is already resolved\n" {
+		t.Errorf("edit of a resolved pin: exit %d, stderr %q", resolved.code, resolved.stderr)
+	}
+	if empty.code != 1 || !strings.Contains(empty.stderr, "empty") {
+		t.Errorf("edit with empty text: exit %d, stderr %q", empty.code, empty.stderr)
+	}
+	if got := h.ok("ls", "-s", id); got != "#2 two\n" {
+		t.Errorf("ls = %q, want #2 unchanged and #1 still resolved", got)
+	}
+}
+
+func TestEdit_WithoutAValidPinNumberIsAUsageError(t *testing.T) {
+	h := newHarness(t)
+	id := h.session()
+
+	for _, args := range [][]string{{"edit", "-s", id}, {"edit", "-s", id, "abc", "text"}} {
+		if r := h.run(args...); r.code != 2 || !strings.Contains(r.stderr, "Run 'pins help'") {
+			t.Errorf("pins %v: exit %d, stderr %q, want a usage error", args, r.code, r.stderr)
+		}
+	}
+}

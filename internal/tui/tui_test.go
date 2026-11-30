@@ -492,7 +492,7 @@ func TestRefresh_DropsPinsResolvedElsewhereAndRefocuses(t *testing.T) {
 	u := open(t, "one", "two", "three")
 	u.press("j")
 
-	if _, err := u.store.Resolve(u.id, 2); err != nil {
+	if _, _, err := u.store.Resolve(u.id, 2); err != nil {
 		t.Fatal(err)
 	}
 	u.refresh()
@@ -945,7 +945,7 @@ func TestRefresh_DeselectsAPinResolvedElsewhere(t *testing.T) {
 	u := open(t, "one", "two")
 	u.press("space", "j", "space")
 
-	if _, err := u.store.Resolve(u.id, 1); err != nil {
+	if _, _, err := u.store.Resolve(u.id, 1); err != nil {
 		t.Fatal(err)
 	}
 	u.send(refresh{})
@@ -1236,7 +1236,7 @@ func TestMessage_CtrlRStillSendsTheMessageWhenThePinWasResolvedElsewhere(t *test
 		u := open(t, "one")
 		u.press("a")
 		u.typeText("Thanks")
-		if _, err := u.store.Resolve(u.id, 1); err != nil {
+		if _, _, err := u.store.Resolve(u.id, 1); err != nil {
 			t.Fatal(err)
 		}
 		if reread {
@@ -1291,4 +1291,37 @@ func TestHelp_ScrollsWithTheWheel(t *testing.T) {
 	if s := u.screen(); !strings.Contains(s, "wheel") || strings.Contains(s, "↑↓ j k") {
 		t.Errorf("after scrolling the help with the wheel, want its last lines in view:\n%s", s)
 	}
+}
+
+func TestRefresh_MarksAPinEditedElsewhereAndShowsItsNewText(t *testing.T) {
+	u := open(t, "one", "two")
+
+	if err := u.store.Edit(u.id, 2, "two, revised"); err != nil {
+		t.Fatal(err)
+	}
+	u.refresh()
+
+	u.wantOnScreen("#2 edited ", "two, revised")
+	if strings.Contains(u.screen(), "#1 edited") {
+		t.Errorf("#1 is marked edited:\n%s", u.screen())
+	}
+}
+
+func TestUndo_RestoresTheTextAnAgentGaveThePinJustBeforeItWasResolvedAndMarksItEdited(t *testing.T) {
+	u := open(t, "original")
+
+	// The edit lands between two rereads, so the TUI still holds the original text when the user resolves.
+	if err := u.store.Edit(u.id, 1, "edited by an agent"); err != nil {
+		t.Fatal(err)
+	}
+	u.press("r", "u")
+
+	pins, err := u.store.List(u.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pins) != 1 || pins[0].Text != "edited by an agent" {
+		t.Errorf("pins after undo = %v, want #1 with the agent's text", pins)
+	}
+	u.wantOnScreen("#1 edited ", "edited by an agent")
 }

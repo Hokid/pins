@@ -40,9 +40,9 @@ func TestMemory_AgentsPinAndResolveThroughTheSocket(t *testing.T) {
 
 	first, err1 := c.Add("Which database?")
 	pins, err2 := c.List()
-	wasOpen, err3 := c.Resolve(first)
-	again, err4 := c.Resolve(first)
-	_, never := c.Resolve(9)
+	text, wasOpen, err3 := c.Resolve(first)
+	_, again, err4 := c.Resolve(first)
+	_, _, never := c.Resolve(9)
 	second, err5 := c.Add("Approve the schema")
 
 	for _, err := range []error{err1, err2, err3, err4, err5} {
@@ -53,8 +53,8 @@ func TestMemory_AgentsPinAndResolveThroughTheSocket(t *testing.T) {
 	if want := []store.Pin{{N: 1, Text: "Which database?"}}; !reflect.DeepEqual(pins, want) {
 		t.Errorf("List = %v, want %v", pins, want)
 	}
-	if !wasOpen || again {
-		t.Errorf("Resolve(1) = %v, then %v; want true, then false", wasOpen, again)
+	if !wasOpen || again || text != "Which database?" {
+		t.Errorf("Resolve(1) = %q %v, then %v; want its text and true, then false", text, wasOpen, again)
 	}
 	if !errors.Is(never, store.ErrNoSuchPin) {
 		t.Errorf("Resolve(9) error = %v, want ErrNoSuchPin", never)

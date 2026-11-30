@@ -85,15 +85,28 @@ func (s *Session) List() ([]store.Pin, error) {
 	return pins, nil
 }
 
-func (s *Session) Resolve(n int) (bool, error) {
+func (s *Session) Edit(n int, text string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := store.CheckPinNumber(n, s.last); err != nil {
-		return false, err
+		return err
 	}
-	_, open := s.pins[n]
+	if _, open := s.pins[n]; !open {
+		return store.PinResolved(n)
+	}
+	s.pins[n] = text
+	return nil
+}
+
+func (s *Session) Resolve(n int) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := store.CheckPinNumber(n, s.last); err != nil {
+		return "", false, err
+	}
+	text, open := s.pins[n]
 	delete(s.pins, n)
-	return open, nil
+	return text, open, nil
 }
 
 func (s *Session) Restore(p store.Pin) error {
@@ -138,6 +151,7 @@ type op string
 const (
 	opAdd     op = "add"
 	opList    op = "list"
+	opEdit    op = "edit"
 	opResolve op = "resolve"
 	opEvents  op = "events"
 )
@@ -148,6 +162,7 @@ const answerTimeout = 5 * time.Second
 
 type response struct {
 	N      int           `json:"n,omitempty"`
+	Text   string        `json:"text,omitempty"`
 	Open   bool          `json:"open,omitempty"`
 	Pins   []store.Pin   `json:"pins,omitempty"`
 	Events []store.Event `json:"events,omitempty"`
@@ -180,8 +195,10 @@ func (s *Session) handle(conn net.Conn) {
 		resp.N, err = s.Add(req.Text)
 	case opList:
 		resp.Pins, err = s.List()
+	case opEdit:
+		err = s.Edit(req.N, req.Text)
 	case opResolve:
-		resp.Open, err = s.Resolve(req.N)
+		resp.Text, resp.Open, err = s.Resolve(req.N)
 	case opEvents:
 		resp.Events, resp.Next, err = s.Events(req.Since)
 	default:
@@ -248,9 +265,14 @@ func (c *Client) List() ([]store.Pin, error) {
 	return resp.Pins, err
 }
 
-func (c *Client) Resolve(n int) (bool, error) {
+func (c *Client) Edit(n int, text string) error {
+	_, err := c.call(request{Op: opEdit, N: n, Text: text})
+	return err
+}
+
+func (c *Client) Resolve(n int) (string, bool, error) {
 	resp, err := c.call(request{Op: opResolve, N: n})
-	return resp.Open, err
+	return resp.Text, resp.Open, err
 }
 
 func (c *Client) Events(since int64) ([]store.Event, int64, error) {

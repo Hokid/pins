@@ -60,7 +60,8 @@ func (m *model) layoutBody() layout {
 	var l layout
 	focus := m.focusIndex()
 	for i, p := range m.pins {
-		lines, regs := m.renderPin(p.N, p.Text, pinState{focused: i == focus, selected: m.selected[p.N]})
+		state := pinState{focused: i == focus, selected: m.selected[p.N], edited: m.edited[p.N]}
+		lines, regs := m.renderPin(p.N, p.Text, state)
 		top := len(l.lines)
 		for _, r := range regs {
 			r.line += top
@@ -75,8 +76,9 @@ func (m *model) layoutBody() layout {
 // pinLines is the most lines of text a pin shows in the list; o or a double-click opens the rest.
 const pinLines = 10
 
-// pinState is what sets a pin's look apart: the focused pin has a heavy border, a selected one a ✓.
-type pinState struct{ focused, selected bool }
+// pinState is what sets a pin's look apart: the focused pin has a heavy border, a selected one a ✓, and one whose
+// text changed says so after its number.
+type pinState struct{ focused, selected, edited bool }
 
 // renderPin draws one of the session's pins, its text rendered as Markdown and cut to pinLines.
 func (m *model) renderPin(n int, text string, state pinState) ([]string, []region) {
@@ -96,11 +98,14 @@ func drawPin(n int, body []string, hidden, width int, state pinState) ([]string,
 	}
 	inner := width - 4
 
-	mark := ""
+	mark, edited := "", ""
 	if state.selected {
 		mark = "✓ "
 	}
-	left := fmt.Sprintf(" %s%s %s#%d ", b.tl, b.h, mark, n)
+	if state.edited {
+		edited = " edited"
+	}
+	left := fmt.Sprintf(" %s%s %s#%d%s ", b.tl, b.h, mark, n, edited)
 	right := fmt.Sprintf(" %s %s%s", resolveLabel, b.h, b.tr)
 	fill := max(width-ansi.StringWidth(left)+1-ansi.StringWidth(right), 1)
 	top := style.Render(left) + style.Render(strings.Repeat(b.h, fill)) + style.Render(right)
@@ -130,11 +135,17 @@ func drawPin(n int, body []string, hidden, width int, state pinState) ([]string,
 	return lines, regs
 }
 
-// markdown renders a pin's text to lines of the given width, caching the result.
+// rendered is a pin's text as markdown rendered it, kept with the text it was rendered from.
+type rendered struct {
+	text  string
+	lines []string
+}
+
+// markdown renders a pin's text to lines of the given width, caching the result until the text changes.
 func (m *model) markdown(n int, text string, width int) []string {
 	key := fmt.Sprintf("%d/%d/%t", n, width, m.dark)
-	if lines, ok := m.mdCache[key]; ok {
-		return lines
+	if r, ok := m.mdCache[key]; ok && r.text == text {
+		return r.lines
 	}
 	cfg := styles.DarkStyleConfig
 	if !m.dark {
@@ -149,7 +160,7 @@ func (m *model) markdown(n int, text string, width int) []string {
 		}
 	}
 	lines := trimBlankLines(strings.Split(out, "\n"))
-	m.mdCache[key] = lines
+	m.mdCache[key] = rendered{text, lines}
 	return lines
 }
 

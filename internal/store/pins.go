@@ -46,27 +46,65 @@ func (s *Store) Add(id, text string) (int, error) {
 	return n, nil
 }
 
-// Resolve removes pin n from the session. wasOpen is false when the pin had already been resolved.
-func (s *Store) Resolve(id string, n int) (wasOpen bool, err error) {
+// Edit replaces the text of open pin n.
+func (s *Store) Edit(id string, n int, text string) error {
 	dir, err := s.sessionPath(id)
 	if err != nil {
-		return false, err
+		return err
 	}
+	// Resolve takes the lock too, so the pin can't be resolved between the check and the write, which would bring it
+	// back.
+	unlock, err := lockSession(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	last, err := readCounter(dir)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if err := CheckPinNumber(n, last); err != nil {
-		return false, err
+		return err
 	}
-	err = os.Remove(filepath.Join(dir, pinFile(n)))
+	if _, err := os.Stat(filepath.Join(dir, pinFile(n))); errors.Is(err, fs.ErrNotExist) {
+		return PinResolved(n)
+	} else if err != nil {
+		return err
+	}
+	return writeFileAtomic(dir, pinFile(n), []byte(text))
+}
+
+// Resolve removes pin n from the session and returns the text it held then, which an edit may have changed since
+// the caller last read it. wasOpen is false when the pin had already been resolved.
+func (s *Store) Resolve(id string, n int) (text string, wasOpen bool, err error) {
+	dir, err := s.sessionPath(id)
+	if err != nil {
+		return "", false, err
+	}
+	unlock, err := lockSession(dir)
+	if err != nil {
+		return "", false, err
+	}
+	defer unlock()
+	last, err := readCounter(dir)
+	if err != nil {
+		return "", false, err
+	}
+	if err := CheckPinNumber(n, last); err != nil {
+		return "", false, err
+	}
+	path := filepath.Join(dir, pinFile(n))
+	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return "", false, nil
 	}
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	return true, nil
+	if err := os.Remove(path); err != nil {
+		return "", false, err
+	}
+	return string(data), true, nil
 }
 
 // Restore puts a resolved pin back under its own number, for undo.
@@ -106,6 +144,12 @@ var ErrNoSuchPin = errors.New("no such pin")
 
 // NoSuchPin returns ErrNoSuchPin for pin n.
 func NoSuchPin(n int) error { return fmt.Errorf("%w #%d", ErrNoSuchPin, n) }
+
+// ErrResolved means the pin was resolved, so it can't be changed.
+var ErrResolved = errors.New("already resolved")
+
+// PinResolved returns ErrResolved for pin n.
+func PinResolved(n int) error { return fmt.Errorf("#%d is %w", n, ErrResolved) }
 
 // CheckPinNumber returns ErrNoSuchPin unless the session handed out pin n, last being the last number it handed out.
 func CheckPinNumber(n, last int) error {

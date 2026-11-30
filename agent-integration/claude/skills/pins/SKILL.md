@@ -20,7 +20,7 @@ of scrolling back or asking you to repeat yourself.
 
 ## Starting
 
-- Before your first pins tool call in a conversation, call `check` with `skill` 5. It checks that this skill matches
+- Before your first pins tool call in a conversation, call `check` with `skill` 6. It checks that this skill matches
   the installed pins. Anything but `ok` means don't use pins: tell the user what it returned (usually to run
   `pins update`). An `ok` that mentions a newer skill is fine to use; pass that note on to the user once.
 - If the user gave you a session ID, use it.
@@ -35,12 +35,18 @@ of scrolling back or asking you to repeat yourself.
 |---|---|
 | `new` | the new session ID |
 | `pin` with `session`, `text` | the pin's number, e.g. `#3` |
+| `edit` with `session`, `number`, `text` | `#3 edited` |
 | `list` with `session` | one line per open pin, `#N <first line>`, or `No open pins.` |
 | `resolve` with `session`, `numbers` | one line per pin: `#3 resolved` or `#3 already resolved` |
 | `check` with `skill` | `ok`, or what's wrong |
 | `pane` with optional `session`, `memory` | the session ID, then whether the pane opened |
 
 Pin text is Markdown and is shown rendered. Make the first line a short summary: `list` shows only that line.
+
+When what a pin asks or says changes (the user answered part of a question, or you got a detail wrong), `edit` it
+rather than pinning it again: it keeps its number, and the TUI marks it `edited`. `edit` replaces the whole text, so
+pass all of it, and say in your reply what changed: "**#3** now asks only about the schema". A resolved pin can't be
+edited; pin the new text if it still needs the user.
 
 ## When the user acts in the TUI
 

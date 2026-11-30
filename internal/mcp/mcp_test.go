@@ -93,7 +93,7 @@ func TestServer_IntroducesItselfAndListsItsTools(t *testing.T) {
 	for _, tool := range r[2]["result"].(map[string]any)["tools"].([]any) {
 		names = append(names, tool.(map[string]any)["name"].(string))
 	}
-	if want := []string{"new", "pin", "list", "resolve", "check", "pane"}; !slices.Equal(names, want) {
+	if want := []string{"new", "pin", "edit", "list", "resolve", "check", "pane"}; !slices.Equal(names, want) {
 		t.Errorf("tools = %q, want %q", names, want)
 	}
 	if len(r) != 2 {
@@ -105,6 +105,7 @@ func TestTools_RunTheMatchingCommandsAndLinkTheirSessions(t *testing.T) {
 	f := &fakePins{answers: map[string]answer{
 		"new":     {stdout: "aardvark\n"},
 		"add":     {stdout: "#1\n"},
+		"edit":    {stdout: "#1 edited\n"},
 		"ls":      {stdout: "#1 Which database?\n"},
 		"resolve": {stdout: "#1 resolved\n"},
 		"check":   {stdout: "ok\n"},
@@ -120,6 +121,7 @@ func TestTools_RunTheMatchingCommandsAndLinkTheirSessions(t *testing.T) {
 		call(4, "resolve", `{"session":"aardvark","numbers":[1,3]}`),
 		call(5, "check", `{"skill":2}`),
 		call(6, "pane", `{"memory":true}`),
+		call(7, "edit", `{"session":"aardvark","number":1,"text":"- Which database: Postgres?"}`),
 	)
 
 	want := [][]string{
@@ -129,6 +131,7 @@ func TestTools_RunTheMatchingCommandsAndLinkTheirSessions(t *testing.T) {
 		{"resolve", "-s", "aardvark", "1", "3"},
 		{"check", "--skill", "2"},
 		{"pane", "--memory"},
+		{"edit", "-s", "aardvark", "--", "1", "- Which database: Postgres?"},
 	}
 	if !slices.EqualFunc(f.calls, want, slices.Equal) {
 		t.Errorf("ran %q, want %q", f.calls, want)
@@ -169,6 +172,7 @@ func TestTools_ReturnTheCommandsErrorWithoutItsUsageText(t *testing.T) {
 		call(2, "resolve", `{"session":"badger","numbers":[1,9]}`),
 		call(3, "list", `{"session":"cactus"}`),
 		call(4, "pin", `{"session":"aardvark"}`),
+		call(5, "edit", `{"session":"aardvark","text":"hi"}`),
 	)
 
 	for id, want := range map[float64]string{
@@ -176,6 +180,7 @@ func TestTools_ReturnTheCommandsErrorWithoutItsUsageText(t *testing.T) {
 		2: "#1 resolved\npins: no such pin #9",
 		3: "pins: ls: flag provided but not defined: -x",
 		4: "text is required",
+		5: "number is required",
 	} {
 		got, isError := text(t, r[id])
 		if got != want || !isError {

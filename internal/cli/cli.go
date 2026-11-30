@@ -65,6 +65,7 @@ Usage:
 Commands:
   new                          Create a session and print its ID
   add -s <id> [text]           Pin text; reads stdin when no text is given
+  edit -s <id> <n> [text]      Replace the text of pin n; reads stdin when no text is given
   ls -s <id>                   List open pins
   resolve -s <id> <n>...       Resolve pins by number (3 or #3)
   pane [-s <id>] [--memory]    Open the TUI in a new tmux pane
@@ -114,6 +115,7 @@ type command func(c *ctx, args []string) int
 var commands = map[string]command{
 	"new":           runNew,
 	"add":           runAdd,
+	"edit":          runEdit,
 	"ls":            runLs,
 	"resolve":       runResolve,
 	"purge":         runPurge,
@@ -316,7 +318,7 @@ func runResolve(c *ctx, args []string) int {
 			failed = true
 			continue
 		}
-		wasOpen, err := sess.Resolve(n)
+		_, wasOpen, err := sess.Resolve(n)
 		if errors.Is(err, store.ErrUnknownSession) {
 			return c.fail(err)
 		}
@@ -403,17 +405,9 @@ func runAdd(c *ctx, args []string) int {
 	if code != 0 {
 		return code
 	}
-	text := strings.Join(rest, " ")
-	if len(rest) == 0 {
-		data, err := io.ReadAll(c.env.Stdin)
-		if err != nil {
-			return c.fail(err)
-		}
-		text = string(data)
-	}
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return c.fail(errors.New("pin text is empty"))
+	text, err := c.pinText(rest)
+	if err != nil {
+		return c.fail(err)
 	}
 	sess, err := session.Open(c.store, id)
 	if err != nil {
@@ -424,5 +418,50 @@ func runAdd(c *ctx, args []string) int {
 		return c.fail(err)
 	}
 	fmt.Fprintf(c.env.Stdout, "#%d\n", n)
+	return 0
+}
+
+// pinText is a pin's text from the given arguments, joined with spaces, or from stdin when there are none. Leading
+// and trailing whitespace is trimmed, and empty text is an error.
+func (c *ctx) pinText(args []string) (string, error) {
+	text := strings.Join(args, " ")
+	if len(args) == 0 {
+		data, err := io.ReadAll(c.env.Stdin)
+		if err != nil {
+			return "", err
+		}
+		text = string(data)
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errors.New("pin text is empty")
+	}
+	return text, nil
+}
+
+func runEdit(c *ctx, args []string) int {
+	id, rest, code := c.sessionFlags("edit", args)
+	if code != 0 {
+		return code
+	}
+	if len(rest) == 0 {
+		return c.usageError("edit: give the pin's number and its new text")
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(rest[0], "#"))
+	if err != nil {
+		return c.usageError("edit: invalid pin number %q", rest[0])
+	}
+	text, err := c.pinText(rest[1:])
+	if err != nil {
+		return c.fail(err)
+	}
+	sess, err := session.Open(c.store, id)
+	if err != nil {
+		return c.fail(err)
+	}
+	if err := sess.Edit(n, text); err != nil {
+		return c.fail(err)
+	}
+	fmt.Fprintf(c.env.Stdout, "#%d edited\n", n)
 	return 0
 }

@@ -289,7 +289,7 @@ func (in Installer) skillSteps(dir string) ([]Step, error) {
 }
 
 // codexAllowed are the pins commands Codex may run outside its sandbox without asking.
-var codexAllowed = []string{"new", "add", "ls", "resolve", "check", "pane"}
+var codexAllowed = []string{"new", "add", "edit", "ls", "resolve", "check", "pane"}
 
 // codexRules lets Codex run pins outside its sandbox without asking, except purge. An allow rule is what makes
 // Codex skip the sandbox; Codex loads every *.rules file in ~/.codex/rules at startup.

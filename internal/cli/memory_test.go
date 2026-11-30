@@ -24,11 +24,17 @@ func TestSessionCommands_ReachAMemorySessionByIDAlone(t *testing.T) {
 	s := h.memorySession()
 
 	added := h.ok("add", "-s", s.ID(), "Which database?")
+	edited := h.ok("edit", "-s", s.ID(), "1", "Which database: Postgres?")
 	listed := h.ok("ls", "-s", s.ID())
 	resolved := h.ok("resolve", "-s", s.ID(), "1")
+	editResolved := h.run("edit", "-s", s.ID(), "1", "again")
 
-	if added != "#1\n" || listed != "#1 Which database?\n" || resolved != "#1 resolved\n" {
-		t.Errorf("add, ls, resolve printed %q, %q, %q", added, listed, resolved)
+	if added != "#1\n" || edited != "#1 edited\n" || listed != "#1 Which database: Postgres?\n" ||
+		resolved != "#1 resolved\n" {
+		t.Errorf("add, edit, ls, resolve printed %q, %q, %q, %q", added, edited, listed, resolved)
+	}
+	if editResolved.code != 1 || editResolved.stderr != "pins: #1 is already resolved\n" {
+		t.Errorf("edit of a resolved pin: exit %d, stderr %q", editResolved.code, editResolved.stderr)
 	}
 	if held, _ := s.List(); len(held) != 0 {
 		t.Errorf("the TUI still holds %v after resolve", held)

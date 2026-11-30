@@ -61,19 +61,19 @@ func TestAdd_NumbersPinsFromOneAndListsThemOldestFirst(t *testing.T) {
 	}
 }
 
-func TestResolve_RemovesThePinAndNeverReusesItsNumber(t *testing.T) {
+func TestResolve_RemovesThePinReturningItsTextAndNeverReusesItsNumber(t *testing.T) {
 	s, id := newSession(t)
 	mustAdd(t, s, id, "one")
 	mustAdd(t, s, id, "two")
 
-	wasOpen, err := s.Resolve(id, 2)
+	text, wasOpen, err := s.Resolve(id, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	n := mustAdd(t, s, id, "three")
 
-	if !wasOpen {
-		t.Error("Resolve(2) reported the pin as not open")
+	if !wasOpen || text != "two" {
+		t.Errorf("Resolve(2) = %q, %v; want its text and the pin reported as open", text, wasOpen)
 	}
 	if n != 3 {
 		t.Errorf("Add after resolving #2 = %d, want 3", n)
@@ -87,11 +87,11 @@ func TestResolve_RemovesThePinAndNeverReusesItsNumber(t *testing.T) {
 func TestResolve_SucceedsOnAnAlreadyResolvedPin(t *testing.T) {
 	s, id := newSession(t)
 	mustAdd(t, s, id, "one")
-	if _, err := s.Resolve(id, 1); err != nil {
+	if _, _, err := s.Resolve(id, 1); err != nil {
 		t.Fatal(err)
 	}
 
-	wasOpen, err := s.Resolve(id, 1)
+	_, wasOpen, err := s.Resolve(id, 1)
 
 	if err != nil {
 		t.Fatalf("second Resolve(1) error = %v, want nil", err)
@@ -106,7 +106,7 @@ func TestResolve_RejectsANumberNeverHandedOut(t *testing.T) {
 	mustAdd(t, s, id, "one")
 
 	for _, n := range []int{2, 0, -1} {
-		if _, err := s.Resolve(id, n); !errors.Is(err, ErrNoSuchPin) {
+		if _, _, err := s.Resolve(id, n); !errors.Is(err, ErrNoSuchPin) {
 			t.Errorf("Resolve(%d) error = %v, want ErrNoSuchPin", n, err)
 		}
 	}
@@ -146,7 +146,7 @@ func TestRestore_BringsBackAResolvedPinUnderItsNumber(t *testing.T) {
 	s, id := newSession(t)
 	mustAdd(t, s, id, "one")
 	mustAdd(t, s, id, "two")
-	if _, err := s.Resolve(id, 1); err != nil {
+	if _, _, err := s.Resolve(id, 1); err != nil {
 		t.Fatal(err)
 	}
 
@@ -196,7 +196,7 @@ func TestUnknownSession_IsRejected(t *testing.T) {
 	ops := map[string]func(id string) error{
 		"Add":     func(id string) error { _, err := s.Add(id, "x"); return err },
 		"List":    func(id string) error { _, err := s.List(id); return err },
-		"Resolve": func(id string) error { _, err := s.Resolve(id, 1); return err },
+		"Resolve": func(id string) error { _, _, err := s.Resolve(id, 1); return err },
 	}
 	// "zucchini" is a valid session ID with no session; the others are not session IDs at all.
 	for _, id := range []string{"zucchini", "../escape", ""} {
@@ -243,5 +243,44 @@ func TestNewSession_RedrawsAnIDAlreadyTaken(t *testing.T) {
 	}
 	if id != "abandoned" {
 		t.Errorf("NewSession() = %q, want %q", id, "abandoned")
+	}
+}
+
+func TestEdit_ReplacesTheTextOfAnOpenPinUnderItsNumber(t *testing.T) {
+	s, id := newSession(t)
+	mustAdd(t, s, id, "one")
+	mustAdd(t, s, id, "two")
+
+	must(t, s.Edit(id, 1, "one, revised"))
+
+	want := []Pin{{N: 1, Text: "one, revised"}, {N: 2, Text: "two"}}
+	if got := mustList(t, s, id); !slices.Equal(got, want) {
+		t.Errorf("List() = %v, want %v", got, want)
+	}
+}
+
+func TestEdit_RefusesAResolvedPinAndLeavesItResolved(t *testing.T) {
+	s, id := newSession(t)
+	mustAdd(t, s, id, "one")
+	if _, _, err := s.Resolve(id, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	err := s.Edit(id, 1, "back again?")
+
+	if !errors.Is(err, ErrResolved) || err.Error() != "#1 is already resolved" {
+		t.Errorf("Edit(1) error = %v, want %q", err, "#1 is already resolved")
+	}
+	if got := mustList(t, s, id); len(got) != 0 {
+		t.Errorf("List() = %v, want the pin still resolved", got)
+	}
+}
+
+func TestEdit_RejectsANumberNeverHandedOut(t *testing.T) {
+	s, id := newSession(t)
+	mustAdd(t, s, id, "one")
+
+	if err := s.Edit(id, 2, "two"); !errors.Is(err, ErrNoSuchPin) {
+		t.Errorf("Edit(2) error = %v, want ErrNoSuchPin", err)
 	}
 }

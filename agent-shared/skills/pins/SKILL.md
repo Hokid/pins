@@ -20,7 +20,7 @@ scrolling back or asking you to repeat yourself.
 
 ## Starting
 
-- Before your first pins command in a conversation, run `pins check --skill 5`. It checks that this skill matches
+- Before your first pins command in a conversation, run `pins check --skill 6`. It checks that this skill matches
   the installed `pins`. Anything but `ok` means don't use pins: tell the user what it printed (usually to run
   `pins update`). An `ok` that mentions a newer skill is fine to use; pass that note on to the user once.
 - If the user gave you a session ID, use it.
@@ -36,15 +36,21 @@ scrolling back or asking you to repeat yourself.
 |---|---|
 | `pins new` | the new session ID |
 | `pins add -s <id> '<text>'` | the pin's number, e.g. `#3` |
+| `pins edit -s <id> 3 '<text>'` | `#3 edited` |
 | `pins ls -s <id>` | one line per open pin, `#N <first line>`, or `No open pins.` |
 | `pins resolve -s <id> 3 5` | one line per pin: `#3 resolved` or `#3 already resolved` |
 | `pins pane [-s <id>] [--memory]` | the session ID, then whether a tmux pane opened |
 
 Pin text is Markdown and is shown rendered. Make the first line a short summary: `ls` shows only that line.
 
-Pass the text as one single-quoted argument, even across several lines. Single quotes keep backticks and `$` as
-they are; write a literal `'` as `'\''`. Don't use a heredoc, a pipe or `$(...)`: sandboxes and permission rules
-only recognise a plain `pins` command, so those forms get blocked or prompt the user every time.
+When what a pin asks or says changes (the user answered part of a question, or you got a detail wrong), edit it with
+`pins edit` rather than pinning it again: it keeps its number, and the TUI marks it `edited`. `pins edit` replaces the
+whole text, so pass all of it, and say in your reply what changed: "**#3** now asks only about the schema". A
+resolved pin can't be edited; pin the new text if it still needs the user.
+
+Pass the text of `pins add` and `pins edit` as one single-quoted argument, even across several lines. Single quotes
+keep backticks and `$` as they are; write a literal `'` as `'\''`. Don't use a heredoc, a pipe or `$(...)`: sandboxes
+and permission rules only recognise a plain `pins` command, so those forms get blocked or prompt the user every time.
 
 ```bash
 pins add -s aardvark 'Approve the schema change

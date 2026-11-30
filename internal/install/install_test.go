@@ -315,7 +315,7 @@ func TestInstallCodex_WritesSkillAndRulesAndAsksForARestart(t *testing.T) {
 	}
 	rules := read(t, in.path(".codex/rules/pins.rules"))
 	for _, want := range []string{
-		`prefix_rule(pattern=["pins", ["new", "add", "ls", "resolve", "check", "pane"]], decision="allow"`,
+		`prefix_rule(pattern=["pins", ["new", "add", "edit", "ls", "resolve", "check", "pane"]], decision="allow"`,
 		`prefix_rule(pattern=["pins", "purge"], decision="prompt"`,
 	} {
 		if !strings.Contains(rules, want) {
