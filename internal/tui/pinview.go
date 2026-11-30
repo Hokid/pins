@@ -12,9 +12,21 @@ type pinView struct{ n, scroll int }
 // pinViewWidth is the dialog's outer width: a pin's width, but never wider than the pane.
 func (m *model) pinViewWidth() int { return min(m.pinWidth(), m.width) }
 
-// layout fits the pin's lines of text in the pane: the hint lines under the box, and how many lines of text fit.
+// message is the message dialog written about the pin while it is open, if any.
+func (v *pinView) message(m *model) *messageDialog {
+	if d, ok := m.dialog.(*messageDialog); ok && d.back == v {
+		return d
+	}
+	return nil
+}
+
+// layout fits the pin's lines of text in the pane: the hint lines inside the box, and how many lines of text fit.
+// A message dialog under the pin takes the lower part of the pane and the keys, so the pin then shows no hints.
 func (v *pinView) layout(m *model, lines int) (hints []string, rows int) {
-	return fitDialog([]string{"r resolve", "a message", "Esc close"}, lines, m.width, m.height)
+	if d := v.message(m); d != nil {
+		return nil, max(m.height-len(d.box(m))-4, 1)
+	}
+	return fitDialog([]string{"{r} resolve", "{a} message", "{Esc} close"}, lines, m.pinViewWidth()-4, m.height)
 }
 
 // rows is how many lines of the pin's text fit at once.
@@ -48,11 +60,16 @@ func (v *pinView) box(m *model) []string {
 	for len(lines) < rows {
 		lines = append(lines, "")
 	}
+	style := focusStyle
+	if v.message(m) != nil {
+		// The keys go to the message dialog under the pin, so its border is the accent-coloured one.
+		style = dimStyle
+	}
 	title := fmt.Sprintf("#%d", v.n)
 	if m.edited[v.n] {
 		title += " edited"
 	}
-	return drawLabelledBox(title, label, lines, m.pinViewWidth(), hints)
+	return drawLabelledBox(style, title, label, lines, m.pinViewWidth(), hints)
 }
 
 func (v *pinView) onKey(m *model, msg tea.KeyPressMsg) tea.Cmd {
@@ -78,8 +95,7 @@ func (v *pinView) onKey(m *model, msg tea.KeyPressMsg) tea.Cmd {
 		if m.watchers == 0 {
 			return m.flash(noWatchers)
 		}
-		m.dialog = nil
-		return m.openMessageDialog([]int{v.n})
+		return m.openMessageDialog([]int{v.n}, v)
 	}
 	return nil
 }

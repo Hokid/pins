@@ -56,20 +56,21 @@ func (h *helpDialog) current(m *model) helpPage {
 // layout fits page p in the pane: the hint lines under the box, and how many of the page's lines fit beside the
 // box's borders, those hints, and the header and footer it leaves visible.
 func (h *helpDialog) layout(m *model, p helpPage) (hints []string, rows int) {
-	keys := []string{"Esc or ? to close"}
+	keys := []string{"{Esc} or {?} to close"}
 	if p.paged {
-		keys = []string{"Tab next page", "Esc or ? to close"}
+		keys = []string{"{Tab} next page", "{Esc} or {?} to close"}
 	}
-	return fitDialog(keys, len(p.lines), m.width, m.height)
+	return fitDialog(keys, len(p.lines), m.width-4, m.height)
 }
 
-// fitDialog wraps a dialog's hint keys to the pane's width, adding the scroll hint when its n lines of content don't
-// fit, and returns them with how many lines of content fit.
+// fitDialog wraps a dialog's hint keys to the box's inner width, adding the scroll hint when its n lines of content
+// don't fit in a pane height lines high, and returns them with how many lines of content fit. The box leaves the
+// header and the footer visible, and its borders and the divider above the hints take a line each.
 func fitDialog(keys []string, n, width, height int) (hints []string, rows int) {
-	hints = hintLines(keys, width-2)
-	if rows = max(height-4-len(hints), 1); n > rows {
-		hints = hintLines(append([]string{"↑↓ scroll"}, keys...), width-2)
-		rows = max(height-4-len(hints), 1)
+	hints = hintLines(keys, width)
+	if rows = max(height-5-len(hints), 1); n > rows {
+		hints = hintLines(append([]string{"{↑↓} scroll"}, keys...), width)
+		rows = max(height-5-len(hints), 1)
 	}
 	return hints, rows
 }

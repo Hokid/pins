@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hokid/pins/internal/store"
@@ -26,10 +27,18 @@ type messageDialog struct {
 	nums  []int
 	area  textarea.Model
 	width int
+	// back is the full pin the dialog was opened from: it stays on screen above the dialog and returns when the
+	// dialog closes.
+	back *pinView
 }
 
-func (m *model) openMessageDialog(nums []int) tea.Cmd {
+// openMessageDialog opens the message dialog about pins nums, over the full pin back when it was opened from there.
+func (m *model) openMessageDialog(nums []int, back *pinView) tea.Cmd {
 	width := min(max(m.width-4, 30), 72, m.width)
+	if back != nil {
+		// Under the pin, the dialog takes the pin's width, so the two line up.
+		width = m.pinViewWidth()
+	}
 	area := textarea.New()
 	area.ShowLineNumbers = false
 	area.Prompt = ""
@@ -39,9 +48,17 @@ func (m *model) openMessageDialog(nums []int) tea.Cmd {
 	area.MinHeight = 3
 	area.MaxHeight = 10
 	area.SetWidth(width - 4)
-	d := &messageDialog{nums: nums, area: area, width: width}
+	d := &messageDialog{nums: nums, area: area, width: width, back: back}
 	m.dialog = d
 	return d.area.Focus()
+}
+
+// close closes the dialog, going back to the full pin it was opened from, if any.
+func (d *messageDialog) close(m *model) {
+	m.dialog = nil
+	if d.back != nil {
+		m.dialog = d.back
+	}
 }
 
 func (d *messageDialog) update(msg tea.Msg) tea.Cmd {
@@ -53,7 +70,7 @@ func (d *messageDialog) update(msg tea.Msg) tea.Cmd {
 func (d *messageDialog) onKey(m *model, msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
 	case "esc", "ctrl+c":
-		m.dialog = nil
+		d.close(m)
 		return nil
 	case "enter":
 		return m.sendMessage(d, false)
@@ -63,12 +80,16 @@ func (d *messageDialog) onKey(m *model, msg tea.KeyPressMsg) tea.Cmd {
 	return d.update(msg)
 }
 
-// scrollBy does nothing: the text area grows with the message instead.
-func (d *messageDialog) scrollBy(*model, int) {}
+// scrollBy scrolls the full pin above the dialog, if any: the text area itself grows with the message instead.
+func (d *messageDialog) scrollBy(m *model, delta int) {
+	if d.back != nil {
+		d.back.scrollBy(m, delta)
+	}
+}
 
 func (d *messageDialog) box(*model) []string {
 	// Each group stays on one line; the two share a line when the dialog is wide enough.
-	hints := hintLines([]string{"Enter send  ctrl+r send and resolve", "alt+enter new line  Esc cancel"}, d.width)
+	hints := hintLines([]string{"{Enter} send  {ctrl+r} send and resolve", "{alt+enter} new line  {Esc} cancel"}, d.width-4)
 	return drawBox(fmt.Sprintf("Message about %s", pinList(d.nums)), strings.Split(d.area.View(), "\n"), d.width, hints)
 }
 
@@ -83,11 +104,13 @@ func (m *model) sendMessage(d *messageDialog, resolve bool) tea.Cmd {
 	if m.watchers = m.countWatchers(); m.watchers == 0 {
 		return m.flash(noWatchers)
 	}
-	m.dialog = nil
 	clear(m.selected)
 	if resolve {
+		// The pins are resolved, so the full pin the dialog came from closes with it.
+		m.dialog = nil
 		return m.resolve(text, d.nums...)
 	}
+	d.close(m)
 	if err := m.recordMessage(d.nums, text); err != nil {
 		return m.flashErr(err)
 	}
@@ -99,15 +122,20 @@ func (m *model) recordMessage(nums []int, text string) error {
 	return m.sess.Record(store.Event{Kind: store.EventMessage, Nums: nums, Text: text})
 }
 
-// drawBox draws content in an accent-coloured rounded border width columns wide, with dim hint lines centred under it.
+// keyStyle sets the keys in a dialog's hints apart from what they do.
+var keyStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("5"))
+
+// drawBox draws content in an accent-coloured rounded border width columns wide, with the hint lines at its foot.
 func drawBox(title string, content []string, width int, hints []string) []string {
-	return drawLabelledBox(title, "", content, width, hints)
+	return drawLabelledBox(focusStyle, title, "", content, width, hints)
 }
 
-// hintLines joins hints, two spaces apart, into as few lines as fit in width.
+// hintLines joins hints, two spaces apart, into as few lines as fit in width. A hint names its keys in braces,
+// "{Esc} close", and they are drawn in keyStyle.
 func hintLines(hints []string, width int) []string {
 	var lines []string
 	for _, h := range hints {
+		h = styleKeys(h)
 		if n := len(lines); n > 0 && ansi.StringWidth(lines[n-1]+"  "+h) <= width {
 			lines[n-1] += "  " + h
 		} else {
@@ -117,32 +145,68 @@ func hintLines(hints []string, width int) []string {
 	return lines
 }
 
-// drawLabelledBox is drawBox with label at the right of the bottom border.
-func drawLabelledBox(title, label string, content []string, width int, hints []string) []string {
+// styleKeys draws the braced keys of a hint in keyStyle, dropping the braces.
+func styleKeys(hint string) string {
+	var b strings.Builder
+	for {
+		open := strings.IndexByte(hint, '{')
+		end := strings.IndexByte(hint, '}')
+		if open < 0 || end < open {
+			b.WriteString(hint)
+			return b.String()
+		}
+		b.WriteString(hint[:open] + keyStyle.Render(hint[open+1:end]))
+		hint = hint[end+1:]
+	}
+}
+
+// drawLabelledBox draws content in a rounded border of the given style, width columns wide, with label at the right
+// of the bottom border. The hint lines sit inside the box under a divider, so they read as part of it whatever is
+// drawn behind.
+func drawLabelledBox(style lipgloss.Style, title, label string, content []string, width int, hints []string) []string {
 	inner := width - 2
 	// The title and the label sit between a corner and a border segment, so they get what is left in a narrow pane.
 	title = ansi.Truncate(" "+title+" ", max(inner-1, 0), "…")
-	box := []string{focusStyle.Render("╭─" + title + strings.Repeat("─", max(inner-1-ansi.StringWidth(title), 0)) + "╮")}
-	for _, l := range content {
+	box := []string{style.Render("╭─" + title + strings.Repeat("─", max(inner-1-ansi.StringWidth(title), 0)) + "╮")}
+	row := func(l string) string {
 		l = ansi.Truncate(l, max(width-4, 0), "")
 		pad := max(width-4-ansi.StringWidth(l), 0)
-		box = append(box, focusStyle.Render("│")+" "+l+strings.Repeat(" ", pad)+" "+focusStyle.Render("│"))
+		return style.Render("│") + " " + l + strings.Repeat(" ", pad) + " " + style.Render("│")
+	}
+	for _, l := range content {
+		box = append(box, row(l))
+	}
+	if len(hints) > 0 {
+		box = append(box, style.Render("├"+strings.Repeat("─", max(inner, 0))+"┤"))
+		for _, h := range hints {
+			box = append(box, row(h))
+		}
 	}
 	if label != "" {
 		label = ansi.Truncate(" "+label+" ", max(inner-1, 0), "…")
 	}
-	box = append(box, focusStyle.Render("╰"+strings.Repeat("─", max(inner-1-ansi.StringWidth(label), 0))+label+"─╯"))
-	for _, h := range hints {
-		box = append(box, strings.Repeat(" ", max((width-ansi.StringWidth(h))/2, 0))+dimStyle.Render(h))
-	}
-	return box
+	return append(box, style.Render("╰"+strings.Repeat("─", max(inner-1-ansi.StringWidth(label), 0))+label+"─╯"))
 }
 
 // overlay draws box over the middle of the screen lines, keeping the header and the footer. Lines it covers are
 // replaced whole, which keeps the drawing simple and the box readable.
 func overlay(lines []string, width int, box []string) []string {
+	return place(lines, width, max((len(lines)-len(box))/2, 1), box)
+}
+
+// stack draws the boxes one under another from the line under the header, filling the space above the footer.
+func stack(lines []string, width int, boxes ...[]string) []string {
+	at := 1
+	for _, box := range boxes {
+		lines = place(lines, width, at, box)
+		at += len(box)
+	}
+	return lines
+}
+
+// place draws box centred across the screen from line start, replacing the lines it covers but never the footer.
+func place(lines []string, width, start int, box []string) []string {
 	left := strings.Repeat(" ", max((width-ansi.StringWidth(box[0]))/2, 0))
-	start := max((len(lines)-len(box))/2, 1)
 	out := slices.Clone(lines)
 	for i, l := range box {
 		if start+i < len(out)-1 {

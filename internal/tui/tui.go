@@ -178,9 +178,19 @@ func (m *model) reload() tea.Cmd {
 		}
 	}
 	m.pins = pins
-	if v, ok := m.dialog.(*pinView); ok && indexOf(pins, v.n) < 0 {
-		m.dialog = nil
-		return tea.Batch(cmd, m.flash(fmt.Sprintf("#%d is no longer open", v.n)))
+	switch d := m.dialog.(type) {
+	case *pinView:
+		if indexOf(pins, d.n) < 0 {
+			m.dialog = nil
+			return tea.Batch(cmd, m.flash(fmt.Sprintf("#%d is no longer open", d.n)))
+		}
+	case *messageDialog:
+		// The message can still be sent about a resolved pin, so only the full pin above it goes.
+		if d.back != nil && indexOf(pins, d.back.n) < 0 {
+			n := d.back.n
+			d.back = nil
+			return tea.Batch(cmd, m.flash(fmt.Sprintf("#%d is no longer open", n)))
+		}
 	}
 	return cmd
 }
@@ -277,7 +287,7 @@ func (m *model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 			return m.flash(noWatchers)
 		}
 		if nums := m.targets(); len(nums) > 0 {
-			return m.openMessageDialog(nums)
+			return m.openMessageDialog(nums, nil)
 		}
 	case "r", "enter":
 		return m.resolve("", m.targets()...)
@@ -572,12 +582,25 @@ func (m *model) View() tea.View {
 		for i, l := range lines {
 			lines[i] = dimStyle.Render(ansi.Strip(l))
 		}
-		lines = overlay(lines, m.width, m.dialog.box(m))
+		lines = m.drawDialogs(lines)
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	return v
+}
+
+// drawDialogs draws the open dialog over the screen lines. A message dialog written from the full pin goes under
+// that pin, so the pin stays readable while the user writes about it; in a pane too short for both, only the
+// message dialog shows.
+func (m *model) drawDialogs(lines []string) []string {
+	box := m.dialog.box(m)
+	if d, ok := m.dialog.(*messageDialog); ok && d.back != nil {
+		if pin := d.back.box(m); len(pin)+len(box) <= m.height-2 {
+			return stack(lines, m.width, pin, box)
+		}
+	}
+	return overlay(lines, m.width, box)
 }
 
 // header shows the session ID badge followed by what describes the session, and the counts at the right edge.

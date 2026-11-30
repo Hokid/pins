@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,11 +49,11 @@ func TestPinView_OOpensTheFocusedPinInFullAndScrollsIt(t *testing.T) {
 	u.press("k", "esc")
 	closed := u.pinViewOpen()
 
-	if !strings.Contains(top, "╭─ #1 ") || !strings.Contains(top, "• line 1 ") || !strings.Contains(top, "lines 1–25 of 60") ||
+	if !strings.Contains(top, "╭─ #1 ") || !strings.Contains(top, "• line 1 ") || !strings.Contains(top, "lines 1–24 of 60") ||
 		!strings.Contains(top, "↑↓ scroll") {
 		t.Errorf("full view at the top:\n%s", top)
 	}
-	if !strings.Contains(bottom, "• line 60") || !strings.Contains(bottom, "lines 36–60 of 60") {
+	if !strings.Contains(bottom, "• line 60") || !strings.Contains(bottom, "lines 37–60 of 60") {
 		t.Errorf("full view after G:\n%s", bottom)
 	}
 	if closed {
@@ -137,7 +138,7 @@ func TestPinView_WheelScrollsTheView(t *testing.T) {
 
 	u.send(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 
-	u.wantOnScreen("lines 4–28 of 60")
+	u.wantOnScreen("lines 4–27 of 60")
 }
 
 func TestHelp_ListsTheKeyAndTheDoubleClickThatOpenAPin(t *testing.T) {
@@ -215,4 +216,113 @@ func TestPinView_ShowsAnEditMadeWhileItIsOpen(t *testing.T) {
 	u.refresh()
 
 	u.wantOnScreen("╭─ #1 edited ", "Postgres or SQLite?")
+}
+
+// messageOpen reports whether the message dialog is on screen.
+func (u *ui) messageOpen() bool { return strings.Contains(u.screen(), "╭─ Message about") }
+
+func TestMessage_FromTheFullPinOpensUnderThePinAndEscGoesBackToIt(t *testing.T) {
+	u := open(t, "Which database?")
+	u.press("o", "a")
+
+	_, pinAt := u.lineWith("╭─ #1 ")
+	_, textAt := u.lineWith("Which database?")
+	_, messageAt := u.lineWith("╭─ Message about #1")
+	u.press("esc")
+	pinAfterEsc, messageAfterEsc := u.pinViewOpen(), u.messageOpen()
+	u.press("esc")
+
+	if !(pinAt < textAt && textAt < messageAt) {
+		t.Errorf("pin at line %d, its text at %d, message dialog at %d: want the pin and its text above the dialog",
+			pinAt, textAt, messageAt)
+	}
+	if !pinAfterEsc || messageAfterEsc {
+		t.Errorf("after Esc: full pin open %v, message open %v; want back on the full pin", pinAfterEsc, messageAfterEsc)
+	}
+	if u.pinViewOpen() {
+		t.Error("a second Esc left the full pin open")
+	}
+}
+
+func TestMessage_SentFromTheFullPinGoesBackToIt(t *testing.T) {
+	u := open(t, "Which database?")
+	u.press("o", "a")
+
+	u.typeText("Postgres")
+	u.press("enter")
+
+	if got := u.events(); !slices.Equal(got, []string{"message 1: Postgres"}) {
+		t.Errorf("events = %q, want the message about #1", got)
+	}
+	if !u.pinViewOpen() || u.messageOpen() || !u.isOpen(1) {
+		t.Errorf("after sending, want the full pin open again and the pin still open:\n%s", u.screen())
+	}
+}
+
+func TestMessage_CtrlRFromTheFullPinResolvesItAndClosesBoth(t *testing.T) {
+	u := open(t, "Which database?", "two")
+	u.press("o", "a")
+
+	u.typeText("Postgres")
+	u.send(ctrlR)
+
+	if got := u.events(); !slices.Equal(got, []string{"resolved 1: Postgres"}) {
+		t.Errorf("events = %q, want #1 resolved with the message", got)
+	}
+	if u.pinViewOpen() || u.messageOpen() || u.isOpen(1) {
+		t.Errorf("after ctrl+r, want #1 resolved and no dialog open:\n%s", u.screen())
+	}
+}
+
+func TestMessage_WheelScrollsTheFullPinAboveIt(t *testing.T) {
+	u := open(t, listPin(60))
+	u.press("o", "a")
+
+	u.send(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+
+	u.wantOnScreen("lines 4–", "• line 4 ", "╭─ Message about #1")
+}
+
+func TestMessage_StaysOpenWhenTheFullPinAboveItIsResolvedElsewhere(t *testing.T) {
+	u := open(t, "Which database?")
+	u.press("o", "a")
+	u.typeText("Postgres")
+
+	if _, _, err := u.store.Resolve(u.id, 1); err != nil {
+		t.Fatal(err)
+	}
+	u.refresh()
+	s := u.screen()
+	u.press("esc")
+
+	if strings.Contains(s, "╭─ #1 ") || !strings.Contains(s, "╭─ Message about #1") || !strings.Contains(s, "Postgres") ||
+		!strings.Contains(s, "#1 is no longer open") {
+		t.Errorf("want the message dialog alone, its text kept, and the footer saying why the pin went:\n%s", s)
+	}
+	if u.pinViewOpen() || u.messageOpen() {
+		t.Errorf("Esc left a dialog open:\n%s", u.screen())
+	}
+}
+
+func TestDialogs_DrawTheirHintsInsideTheBoxUnderADivider(t *testing.T) {
+	u := open(t, "one")
+
+	for keys, first := range map[string]string{"?": "Esc or ? to close", "o": "r resolve", "a": "Enter send"} {
+		u.press(keys)
+		lines := strings.Split(u.screen(), "\n")
+		content := u.m.View().Content
+		u.press("esc")
+
+		i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, first) })
+		if i < 1 {
+			t.Fatalf("after %v, no hint line:\n%s", keys, strings.Join(lines, "\n"))
+		}
+		hint := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(hint, "│") || !strings.HasSuffix(hint, "│") || !strings.Contains(lines[i-1], "├") {
+			t.Errorf("after %v, hint line %q should sit inside the box under a divider, above it %q", keys, hint, lines[i-1])
+		}
+		if !strings.Contains(content, keyStyle.Render("Esc")) {
+			t.Errorf("after %v, the Esc key isn't drawn in the key style", keys)
+		}
+	}
 }
