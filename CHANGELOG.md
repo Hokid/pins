@@ -3,6 +3,29 @@
 Every commit that lands on `main` adds an entry here, made from its commit message by
 `.githooks/changelog.sh`; a commit that changes only files the release leaves out adds none. Newest first.
 
+## 2026-12-02
+
+### Trim CLAUDE.md to what the code doesn't say
+
+- CLAUDE.md keeps only what the code can't tell: the commands a change must pass, the rules for the skills, agent
+  material, tests, the help and the README, the commit messages that become changelog entries, and the terminology
+  and wording rules.
+- The architecture overview and the details already in package and function comments are gone, as are the
+  changelog hook's mechanics, which the hook reports itself. The one fact missing from the code, why clicks don't
+  use Lip Gloss's compositor hit-testing, is now a comment on the TUI's click regions.
+
+### Sort the pins oldest or newest first in the TUI
+
+- A sort bar under the header shows the order of the pins: `[ Pin number ↑ ]` for the oldest first, the default,
+  and `[ Pin number ↓ ]` for the newest first. `O` or a click on the button switches the order, keeping focus and
+  the selected pins and scrolling to the focused pin. Each TUI start opens oldest first.
+- Newest first, a new pin shows up at the top without moving focus. A view scrolled down from the top stays still
+  while pins above it are added or resolved; at the top, new pins push the rest down.
+- Moving, resolving and clicks go by position on screen: resolving a pin focuses the one that takes its place.
+  Confirmations such as "Resolved #1, #3", the message dialog and what watchers report keep pin numbers in
+  ascending order, as do `pins ls` and the agents' tools.
+- The help lists the key and the click, and its screen guide describes the sort bar.
+
 ## 2026-12-01
 
 ### Copy pin text by dragging over it, and focus a pin with a click
