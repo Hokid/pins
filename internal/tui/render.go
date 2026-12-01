@@ -25,7 +25,8 @@ var (
 	idStyle     = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("0")).Background(lipgloss.Color("5"))
 )
 
-// region is a clickable span of one body line.
+// region is a clickable span of one body line. Clicks are matched against regions, not Lip Gloss's compositor
+// hit-testing, because the body scrolls.
 type region struct {
 	line, x0, x1 int // x1 is exclusive
 	action       action
