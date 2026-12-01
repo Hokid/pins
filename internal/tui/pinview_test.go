@@ -144,6 +144,7 @@ func TestPinView_WheelScrollsTheView(t *testing.T) {
 
 func TestHelp_ListsTheKeyAndTheDoubleClickThatOpenAPin(t *testing.T) {
 	u := open(t, "one")
+	u.resize(60, 40)
 
 	u.press("?")
 
@@ -179,7 +180,7 @@ func TestHelp_InAPaneTooNarrowForTheScreenGuideSaysSoInsteadOfCuttingIt(t *testi
 
 	u.press("?", "tab")
 
-	u.wantOnScreen("Help: Screen guide", "The screen guide needs 50 columns;", "widen the pane to see it.")
+	u.wantOnScreen("Help: Screen guide", "The screen guide needs 51 columns;", "widen the pane to see it.")
 	for _, line := range strings.Split(u.screen(), "\n") {
 		if ansi.StringWidth(line) > 40 {
 			t.Errorf("line wider than the 40-column pane: %q", line)

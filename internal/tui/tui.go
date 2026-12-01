@@ -37,7 +37,8 @@ type model struct {
 	sess  Session
 	fx    effects
 
-	pins          []store.Pin
+	pins          []store.Pin // in the order of the sort bar, so an index is a position on screen
+	order         sortOrder
 	edited        map[int]bool // numbers of the pins whose text changed while the TUI was open
 	focusN        int          // number of the focused pin; 0 when there are none
 	highest       int          // highest pin number seen, to tell new pins from old
@@ -153,12 +154,17 @@ func (m *model) reload() tea.Cmd {
 		return m.flashErr(err)
 	}
 	var cmd tea.Cmd
-	if len(pins) > 0 && pins[len(pins)-1].N > m.highest {
-		m.highest = pins[len(pins)-1].N
+	newest := m.highest
+	for _, p := range pins {
+		newest = max(newest, p.N)
+	}
+	if newest > m.highest {
+		m.highest = newest
 		if m.settings.Bell {
 			cmd = m.fx.Bell()
 		}
 	}
+	m.inScreenOrder(pins)
 	for _, p := range pins {
 		if i := indexOf(m.pins, p.N); i >= 0 && m.pins[i].Text != p.Text {
 			m.edited[p.N] = true
@@ -169,9 +175,11 @@ func (m *model) reload() tea.Cmd {
 		}
 	}
 	if old := m.focusN; indexOf(pins, old) < 0 {
-		// The focused pin is gone (or there was none): focus the next one, or the last if it was at the end.
+		// The focused pin is gone (or there was none): focus the one that took its place on screen, or the last if it
+		// was at the end.
 		m.focusN = 0
-		if i := slices.IndexFunc(pins, func(p store.Pin) bool { return p.N > old }); i >= 0 {
+		i := slices.IndexFunc(pins, func(p store.Pin) bool { return old == 0 || m.screenCmp(p.N, old) > 0 })
+		if i >= 0 {
 			m.focusN = pins[i].N
 		} else if len(pins) > 0 {
 			m.focusN = pins[len(pins)-1].N
@@ -182,7 +190,7 @@ func (m *model) reload() tea.Cmd {
 			delete(m.selected, n)
 		}
 	}
-	m.pins = pins
+	m.setPins(pins)
 	if m.sel != nil && indexOf(pins, m.sel.n) < 0 {
 		m.sel = nil
 	}
@@ -285,6 +293,8 @@ func (m *model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.jump(false)
 	case "G", "end":
 		m.jump(true)
+	case "O":
+		m.flipOrder()
 	case "space":
 		if m.focusN > 0 {
 			if m.selected[m.focusN] {
@@ -419,8 +429,9 @@ func (m *model) undo() tea.Cmd {
 		m.pins = append(m.pins, p)
 		nums = append(nums, p.N)
 	}
-	store.SortPins(m.pins)
-	m.focusN = step[0].N
+	m.inScreenOrder(m.pins)
+	top := slices.IndexFunc(m.pins, func(p store.Pin) bool { return slices.Contains(nums, p.N) })
+	m.focusN = m.pins[top].N
 	m.scrollToFocus()
 	if err := m.sess.Record(store.Event{Kind: store.EventRestored, Nums: nums}); err != nil {
 		return m.flashErr(err)
@@ -601,6 +612,10 @@ func (m *model) View() tea.View {
 		body = []string{" No pins yet"}
 	}
 	lines := []string{m.header(), ""}
+	if m.showsSortBar() {
+		// As wide as a pin, which overflows a pane narrower than its smallest width, but cut to the pane.
+		lines = append(lines, sortBar(min(m.pinWidth(), m.width-1), m.order, m.dark), "")
+	}
 	lines = append(lines, m.window(body)...)
 	lines = append(lines, footerLine(m.width, m.footer, m.settings))
 	if m.dialog != nil {
@@ -664,15 +679,27 @@ func headerLine(width int, id string, labels []string, open, watchers int) strin
 
 func idBadge(id string) string { return " " + id + " ⧉ " }
 
-// bodyTop is the screen line of the body's first line, under the header and a blank line.
-const bodyTop = 2
+// bodyTop is the screen line of the body's first line: under the sort bar and a blank line, or, while something
+// takes the pins' place, under the header's blank line.
+func (m *model) bodyTop() int {
+	if m.showsSortBar() {
+		return sortBarY + 2
+	}
+	return 2
+}
 
-// onClick acts on what is drawn at screen cell (x, y): the session ID badge in the header, a pin's number or
-// Resolve, or the Help button in the footer.
+// onClick acts on what is drawn at screen cell (x, y): the session ID badge in the header, the sort button, a pin's
+// number or Resolve, or the Help button in the footer.
 func (m *model) onClick(x, y int) tea.Cmd {
 	if y == 0 {
 		if x >= 1 && x < 1+ansi.StringWidth(idBadge(m.sess.ID())) {
 			return m.copy(m.sess.ID())
+		}
+		return nil
+	}
+	if y == sortBarY && m.showsSortBar() {
+		if x0 := 1 + ansi.StringWidth(sortLabel); x >= x0 && x < x0+ansi.StringWidth(sortButton(m.order)) {
+			m.flipOrder()
 		}
 		return nil
 	}
@@ -682,7 +709,7 @@ func (m *model) onClick(x, y int) tea.Cmd {
 		}
 		return nil
 	}
-	row := y - bodyTop
+	row := y - m.bodyTop()
 	if row < 0 || row >= m.bodyHeight() || m.prompting() {
 		return nil
 	}
@@ -735,8 +762,8 @@ const doubleClick = 400 * time.Millisecond
 // visibleStart is the first body line on screen, for a body of n lines.
 func (m *model) visibleStart(n int) int { return min(m.scroll, max(n-m.bodyHeight(), 0)) }
 
-// bodyHeight is the number of lines between the header's blank line and the footer.
-func (m *model) bodyHeight() int { return max(m.height-bodyTop-1, 1) }
+// bodyHeight is the number of lines between the body's top and the footer.
+func (m *model) bodyHeight() int { return max(m.height-m.bodyTop()-1, 1) }
 
 // window returns the visible part of the body, padded so the footer sits on the last line.
 func (m *model) window(body []string) []string {

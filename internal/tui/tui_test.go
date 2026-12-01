@@ -313,11 +313,13 @@ func TestHelp_InAWidePaneShowsTheShortcutsBesideTheScreenGuide(t *testing.T) {
 
 	u.wantOnScreen(
 		"Keyboard shortcuts", "↑↓ j k", "move between pins", "r enter", "turn the bell on/off",
-		"turn copy on select on/off", "?", "this help",
-		"Mouse", "click a pin", "focus it", "click Resolve", "resolve that pin", "click the ID", "drag on text", "wheel",
-		"cymbal ⧉", "1 selected", "2 open · 1 watcher", "Which database?", "✓ #2", "Approve the schema",
-		"[ ? Help ]", toggles,
-		"1 Session ID: click it or press c to copy", "8 Footer: this help",
+		"turn copy on select on/off", "show newest/oldest pin first", "?", "this help",
+		"Mouse", "click a pin", "focus it", "click Resolve", "resolve that pin", "click the ID", "click Pin number",
+		"drag on text", "wheel",
+		"cymbal ⧉", "1 selected", "2 open · 1 watcher", "Sort  [ Pin number ↑ ]", "Which database?", "✓ #2",
+		"Approve the schema", "[ ? Help ]", toggles,
+		" 1 Session ID: click it or press c to copy", " 5 Sort: click Pin number or press O", " 9 Footer: this help",
+		"10 A pin shows up to",
 	)
 	if line, _ := u.lineWith("Keyboard shortcuts"); !strings.Contains(line, "Screen guide") {
 		t.Errorf("line %q: want the shortcuts and the screen guide side by side", line)
@@ -350,7 +352,7 @@ func TestHelp_InANarrowPaneShowsOnePageAtATimeAndTabSwitchesThem(t *testing.T) {
 func TestHelp_ScrollsWhenThePaneIsTooShort(t *testing.T) {
 	u := open(t, "one")
 	u.press("b")
-	u.resize(60, 18)
+	u.resize(60, 19)
 
 	u.press("?")
 	before := u.screen()
@@ -528,7 +530,7 @@ func TestRefresh_ShowsSessionDeletedAfterPurge(t *testing.T) {
 func short(t *testing.T) *ui {
 	t.Helper()
 	u := open(t, "one", "two", "three")
-	u.resize(60, 8)
+	u.resize(60, 10)
 	return u
 }
 
@@ -835,13 +837,14 @@ func TestHeader_KeepsTheCountsWhenANoticeIsTooLong(t *testing.T) {
 	}
 }
 
-func TestView_LeavesABlankLineBetweenTheHeaderAndThePins(t *testing.T) {
+func TestView_PutsTheSortBarBetweenBlankLinesUnderTheHeader(t *testing.T) {
 	u := open(t, "one")
 
 	lines := strings.Split(u.screen(), "\n")
 
-	if strings.TrimSpace(lines[1]) != "" || !strings.Contains(lines[2], "#1") {
-		t.Errorf("lines under the header = %q, %q; want a blank line, then pin #1", lines[1], lines[2])
+	if strings.TrimSpace(lines[1]) != "" || !strings.Contains(lines[2], "Sort  [ Pin number ↑ ]") ||
+		strings.TrimSpace(lines[3]) != "" || !strings.Contains(lines[4], "#1") {
+		t.Errorf("lines under the header = %q; want a blank line, the sort bar, a blank line, then pin #1", lines[1:5])
 	}
 }
 
@@ -1209,7 +1212,7 @@ func (u *ui) clickResolve(n int) {
 	l := u.m.layoutBody()
 	for _, r := range l.regions {
 		if r.action == (action{resolvePin, n}) {
-			y := bodyTop + r.line - u.m.visibleStart(len(l.lines))
+			y := u.m.bodyTop() + r.line - u.m.visibleStart(len(l.lines))
 			u.send(tea.MouseClickMsg{X: r.x0, Y: y, Button: tea.MouseLeft})
 			return
 		}

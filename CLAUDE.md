@@ -45,7 +45,10 @@ git config core.hooksPath .githooks           # once per clone: commits on main 
   which starts the watcher; after `/clear` it drops the links.
 - **TUI** (`internal/tui`): rereads the session from the store every 250 ms, so agents' `pins add`/`edit`/`resolve`
   show up without any notification channel; a pin whose text changed meanwhile is marked `edited` until the TUI
-  closes. A pin shows at most `pinLines` lines; the full text opens in a dialog (`pinview.go`). Dialogs (message, full
+  closes. The sort bar under the header (`sort.go`) shows the oldest or the newest pin first, for this TUI run only;
+  the model keeps its pins in that screen order, so focus, movement and clicks go by screen position, while pin numbers
+  in confirmations, events and every command's output stay in number order.
+  A pin shows at most `pinLines` lines; the full text opens in a dialog (`pinview.go`). Dialogs (message, full
   pin, help) are drawn over the screen by `overlay`, and `View` dims everything behind an open one; a message dialog
   opened from the full pin keeps a link back to it and is drawn under it by `stack`. Copy on select
   (`selection.go`) maps the pointer to a line and column of a pin's rendered text, in the list or the full pin, and
@@ -53,8 +56,8 @@ git config core.hooksPath .githooks           # once per clone: commits on main 
   laying out the pins and matched against the click after subtracting the scroll offset; Lip Gloss's compositor
   hit-testing isn't used because the body scrolls.
   Glamour's document margin is turned off, since pins supply their own padding. The help dialog's screen guide draws
-  its sample screen with the same `headerLine`, `drawPin` and `footerLine` functions as the real screen, so it can't
-  drift from it.
+  its sample screen with the same `headerLine`, `sortBar`, `drawPin` and `footerLine` functions as the real screen, so
+  it can't drift from it.
 - **Install** (`internal/install`) builds a plan of steps, which the CLI prints and applies after confirmation. For
   Claude Code it writes the plugin as a local marketplace in `<root>/claude`, runs `claude plugin marketplace add` and
   `claude plugin install`, and adds one MCP allow rule; for Codex and Gemini it writes the CLI skill (and Codex's

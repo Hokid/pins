@@ -66,9 +66,10 @@ func (m *model) listFrame(n int) (frame, bool) {
 func (m *model) pinFrame(l layout, i int) frame {
 	span := l.pins[i]
 	// The screen line of the pin's first line of text, under its top border; it may be above or below the body.
-	y := bodyTop + span.top + 1 - m.visibleStart(len(l.lines))
-	first := max(bodyTop-y, 0)
-	end := min(span.height-2, bodyTop+m.bodyHeight()-y)
+	top := m.bodyTop()
+	y := top + span.top + 1 - m.visibleStart(len(l.lines))
+	first := max(top-y, 0)
+	end := min(span.height-2, top+m.bodyHeight()-y)
 	return frame{
 		lines: m.markdown(m.pins[i].N, m.pins[i].Text, m.pinWidth()-4),
 		x:     pinTextX,
@@ -129,7 +130,8 @@ func (m *model) onPress(x, y int) tea.Cmd {
 	}
 	cmd := m.onClick(x, y)
 	// A click that opened a dialog, such as a double click, starts no drag.
-	if !m.settings.CopyOnSelect || m.dialog != nil || m.prompting() || y < bodyTop || y >= bodyTop+m.bodyHeight() {
+	top := m.bodyTop()
+	if !m.settings.CopyOnSelect || m.dialog != nil || m.prompting() || y < top || y >= top+m.bodyHeight() {
 		return cmd
 	}
 	l := m.layoutBody()

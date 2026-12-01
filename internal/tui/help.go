@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -34,7 +35,7 @@ type helpPage struct {
 
 // current is the page the help dialog shows at the pane's size.
 func (h *helpDialog) current(m *model) helpPage {
-	left, right := shortcutsColumn(), guideColumn()
+	left, right := shortcutsColumn(), guideColumn(m.dark)
 	lw, rw := widest(left), widest(right)
 	if both := 4 + lw + 3 + rw; both <= m.width {
 		var lines []string
@@ -115,6 +116,7 @@ func shortcutsColumn() []string {
 		{"↑↓ j k", "move between pins"},
 		{"PgUp PgDn", "scroll a page"},
 		{"g G Home End", "first pin, last pin"},
+		{"O", "show newest/oldest pin first"},
 		{"space", "select"},
 		{"esc", "clear the selection"},
 		{"r enter", "resolve"},
@@ -133,6 +135,7 @@ func shortcutsColumn() []string {
 		{"click Resolve", "resolve that pin"},
 		{"click #N", "copy the pin number"},
 		{"click the ID", "copy the session ID"},
+		{"click Pin number", "show newest/oldest pin first"},
 		{"click Help", "this help"},
 		{"double-click", "open the pin in full"},
 		{"drag on text", "copy it (copy on select)"},
@@ -157,54 +160,76 @@ func shortcutsColumn() []string {
 // guideWidth is the width of the sample screen in the guide, just wide enough for its header.
 const guideWidth = 45
 
-// guideColumn draws a sample screen with the TUI's own header and pin drawing, numbered markers pointing at its
-// parts, and what each number is.
-func guideColumn() []string {
+// The parts of the screen the guide points at, numbered in the order it describes them.
+const (
+	partID = iota + 1
+	partSelected
+	partOpen
+	partWatchers
+	partSort
+	partFocused
+	partChecked
+	partResolve
+	partFooter
+	partLines
+)
+
+// guideColumn draws a sample screen with the TUI's own header, sort bar and pin drawing, numbered markers pointing at
+// its parts, and what each number is.
+func guideColumn(dark bool) []string {
 	const id = "cymbal"
 	counts := "2 open" + headerSep + "1 watcher"
-	headerMarks := markerRow(1,
+	headerMarks := markerRow(partID,
 		1,
 		1+ansi.StringWidth(idBadge(id)+headerSep),
 		guideWidth-1-ansi.StringWidth(counts),
 		guideWidth-1-ansi.StringWidth("1 watcher"),
 	)
 	lines := []string{headingStyle.Render("Screen guide"), headerMarks, headerLine(guideWidth, id, []string{"1 selected"}, 2, 1), ""}
+	lines = append(lines, padTo(sortBar(guideWidth-2, oldestFirst, dark), guideWidth)+marker(partSort), "")
 
 	focused, _ := drawPin(1, []string{"Which database?"}, 14, guideWidth-2, pinState{focused: true})
-	focused[0] = padTo(focused[0], guideWidth) + markerStyle.Render("5")
-	focused[len(focused)-1] = padTo(focused[len(focused)-1], guideWidth) + markerStyle.Render("9")
+	focused[0] = padTo(focused[0], guideWidth) + marker(partFocused)
+	focused[len(focused)-1] = padTo(focused[len(focused)-1], guideWidth) + marker(partLines)
 	lines = append(lines, focused...)
 
 	selected, regions := drawPin(2, []string{"Approve the schema"}, 0, guideWidth-2, pinState{selected: true, edited: true})
 	// The ✓ follows the corner, the border and a space; Resolve is the pin's second clickable region.
-	lines = append(lines, markerRow(6, 1+ansi.StringWidth("╭─ "), regions[1].x0))
+	lines = append(lines, markerRow(partChecked, 1+ansi.StringWidth("╭─ "), regions[1].x0))
 	lines = append(lines, selected...)
-	lines = append(lines, footerLine(guideWidth, "", store.Settings{})+markerStyle.Render("8"), "")
+	lines = append(lines, footerLine(guideWidth, "", store.Settings{})+marker(partFooter), "")
 
-	for _, l := range []string{
-		"1 Session ID: click it or press c to copy",
-		"2 Selected pins: space selects, r resolves",
-		"  all of them at once",
-		"3 Open pins in this session",
-		"4 Watchers: programs following this session,",
-		"  usually your agent. A message needs one",
-		"5 Focused pin: heavy border, ↑↓ moves focus",
-		"6 ✓ marks a selected pin; #2 is its number,",
-		"  click it to copy; edited: its text changed",
-		"7 Resolve this pin only",
-		"8 Footer: this help, whether copy on select",
-		"  and the bell are on, and for a moment what",
-		"  your last action did",
-		fmt.Sprintf("9 A pin shows up to %d lines: o or a", pinLines),
-		"  double-click opens the whole pin",
+	for _, d := range []struct {
+		part int
+		text []string
+	}{
+		{partID, []string{"Session ID: click it or press c to copy"}},
+		{partSelected, []string{"Selected pins: space selects, r resolves", "all of them at once"}},
+		{partOpen, []string{"Open pins in this session"}},
+		{partWatchers, []string{"Watchers: programs following this session,", "usually your agent. A message needs one"}},
+		{partSort, []string{"Sort: click Pin number or press O to show", "the newest or the oldest pin first"}},
+		{partFocused, []string{"Focused pin: heavy border, ↑↓ moves focus"}},
+		{partChecked, []string{"✓ marks a selected pin; #2 is its number,", "click it to copy; edited: its text changed"}},
+		{partResolve, []string{"Resolve this pin only"}},
+		{partFooter, []string{
+			"Footer: this help, whether copy on select", "and the bell are on, and for a moment what", "your last action did",
+		}},
+		{partLines, []string{
+			fmt.Sprintf("A pin shows up to %d lines: o or a", pinLines), "double-click opens the whole pin",
+		}},
 	} {
-		if n, rest, ok := strings.Cut(l, " "); ok && n != "" {
-			l = markerStyle.Render(n) + " " + rest
+		// The numbers are right-aligned in two columns, so the text after them lines up.
+		n := marker(d.part)
+		lines = append(lines, strings.Repeat(" ", 2-ansi.StringWidth(n))+n+" "+d.text[0])
+		for _, t := range d.text[1:] {
+			lines = append(lines, "   "+t)
 		}
-		lines = append(lines, l)
 	}
 	return lines
 }
+
+// marker is reference number n, set apart from the sample screen.
+func marker(n int) string { return markerStyle.Render(strconv.Itoa(n)) }
 
 // markerRow puts consecutive reference numbers, starting at first, at the given columns.
 func markerRow(first int, xs ...int) string {
@@ -212,8 +237,9 @@ func markerRow(first int, xs ...int) string {
 	at := 0
 	for i, x := range xs {
 		b.WriteString(strings.Repeat(" ", max(x-at, 0)))
-		b.WriteString(markerStyle.Render(fmt.Sprint(first + i)))
-		at = x + 1
+		n := marker(first + i)
+		b.WriteString(n)
+		at = x + ansi.StringWidth(n)
 	}
 	return b.String()
 }
