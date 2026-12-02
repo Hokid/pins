@@ -290,9 +290,9 @@ func (m *model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "pgup":
 		m.scrollBy(-m.bodyHeight())
 	case "g", "home":
-		m.jump(false)
+		m.jumpToFirst()
 	case "G", "end":
-		m.jump(true)
+		m.jumpToLast()
 	case "O":
 		m.flipOrder()
 	case "space":
@@ -558,17 +558,19 @@ func (m *model) moveFocus(delta int) {
 	m.scrollToFocus()
 }
 
-// jump focuses the first (or last) pin and scrolls to the top (or bottom).
-func (m *model) jump(toEnd bool) {
-	if len(m.pins) == 0 {
-		return
-	}
-	if toEnd {
-		m.focusN = m.pins[len(m.pins)-1].N
-		m.scroll = m.maxScroll()
-	} else {
+// jumpToFirst focuses the first pin and scrolls to the top.
+func (m *model) jumpToFirst() {
+	if len(m.pins) > 0 {
 		m.focusN = m.pins[0].N
 		m.scroll = 0
+	}
+}
+
+// jumpToLast focuses the last pin and scrolls to the bottom.
+func (m *model) jumpToLast() {
+	if len(m.pins) > 0 {
+		m.focusN = m.pins[len(m.pins)-1].N
+		m.scroll = m.maxScroll()
 	}
 }
 
@@ -600,7 +602,8 @@ func (m *model) scrollToFocus() {
 
 // View implements tea.Model.
 func (m *model) View() tea.View {
-	body := m.layoutBody().lines
+	l := m.layoutBody()
+	body := l.lines
 	switch {
 	case m.confirmQuit:
 		body = []string{fmt.Sprintf(" Discard %s? y/n", plural(len(m.pins), "open pin"))}
@@ -614,14 +617,15 @@ func (m *model) View() tea.View {
 	lines := []string{m.header(), ""}
 	if m.showsSortBar() {
 		// As wide as a pin, which overflows a pane narrower than its smallest width, but cut to the pane.
-		lines = append(lines, sortBar(min(m.pinWidth(), m.width-1), m.order, m.dark), "")
+		w := min(m.pinWidth(), m.width-1)
+		lines = append(lines, sortBar(w, m.order, m.dark), pinsAboveLine(w, m.pinsAbove(l)))
 	}
 	lines = append(lines, m.window(body)...)
 	lines = append(lines, footerLine(m.width, m.footer, m.settings))
 	if m.dialog != nil {
 		// Behind a dialog nothing reacts, so it is drawn without its colours, as disabled.
-		for i, l := range lines {
-			lines[i] = dimStyle.Render(ansi.Strip(l))
+		for i, line := range lines {
+			lines[i] = dimStyle.Render(ansi.Strip(line))
 		}
 		lines = m.drawDialogs(lines)
 	}
@@ -679,17 +683,17 @@ func headerLine(width int, id string, labels []string, open, watchers int) strin
 
 func idBadge(id string) string { return " " + id + " ⧉ " }
 
-// bodyTop is the screen line of the body's first line: under the sort bar and a blank line, or, while something
-// takes the pins' place, under the header's blank line.
+// bodyTop is the screen line of the body's first line: under the sort bar and the pins-above line, or, while
+// something takes the pins' place, under the header's blank line.
 func (m *model) bodyTop() int {
 	if m.showsSortBar() {
-		return sortBarY + 2
+		return pinsAboveY + 1
 	}
 	return 2
 }
 
-// onClick acts on what is drawn at screen cell (x, y): the session ID badge in the header, the sort button, a pin's
-// number or Resolve, or the Help button in the footer.
+// onClick acts on what is drawn at screen cell (x, y): the session ID badge in the header, the sort button, the
+// pins-above line, a pin's number or Resolve, or the Help button in the footer.
 func (m *model) onClick(x, y int) tea.Cmd {
 	if y == 0 {
 		if x >= 1 && x < 1+ansi.StringWidth(idBadge(m.sess.ID())) {
@@ -700,6 +704,12 @@ func (m *model) onClick(x, y int) tea.Cmd {
 	if y == sortBarY && m.showsSortBar() {
 		if x0 := 1 + ansi.StringWidth(sortLabel); x >= x0 && x < x0+ansi.StringWidth(sortButton(m.order)) {
 			m.flipOrder()
+		}
+		return nil
+	}
+	if y == pinsAboveY && m.showsSortBar() {
+		if m.pinsAbove(m.layoutBody()) > 0 {
+			m.jumpToFirst()
 		}
 		return nil
 	}
@@ -774,6 +784,35 @@ func (m *model) window(body []string) []string {
 		visible = append(visible, "")
 	}
 	return visible
+}
+
+// pinsAboveY is the screen line of the pins-above line, between the sort bar and the pins.
+const pinsAboveY = sortBarY + 1
+
+// pinsAbove is how many pins start above the view, so are hidden or cut at the top.
+func (m *model) pinsAbove(l layout) int {
+	start := m.visibleStart(len(l.lines))
+	n := 0
+	for _, p := range l.pins {
+		if p.top < start {
+			n++
+		}
+	}
+	return n
+}
+
+// pinsAboveLine lays out the line between the sort bar and the pins, width columns wide after a column of margin:
+// blank at the top of the pins, and once they are scrolled, how many are above the view, centred in a dotted rule.
+func pinsAboveLine(width, n int) string {
+	if n == 0 {
+		return ""
+	}
+	label := " ↑ " + plural(n, "pin") + " above, click to go to top "
+	left := max((width-ansi.StringWidth(label))/2, 0)
+	right := max(width-left-ansi.StringWidth(label), 0)
+	line := dimStyle.Render(strings.Repeat("┄", left)) + focusStyle.Render(label) +
+		dimStyle.Render(strings.Repeat("┄", right))
+	return marginLine(line, width)
 }
 
 // footerLine lays out a footer width columns wide: the Help button and the last action's confirmation on the left,

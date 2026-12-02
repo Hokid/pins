@@ -44,7 +44,7 @@ func sortBar(width int, order sortOrder, dark bool) string {
 	}
 	strip := lipgloss.NewStyle().Background(bg)
 	button := padTo(sortButton(order), width-ansi.StringWidth(sortLabel))
-	return " " + ansi.Truncate(strip.Foreground(fg).Render(sortLabel)+strip.Render(button), max(width, 0), "…")
+	return marginLine(strip.Foreground(fg).Render(sortLabel)+strip.Render(button), width)
 }
 
 // screenCmp compares pin numbers a and b by where the screen shows them: negative when a is above b.

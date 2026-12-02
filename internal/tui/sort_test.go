@@ -148,8 +148,10 @@ func TestSort_NewestFirstKeepsAViewScrolledDownStillWhilePinsAboveItComeAndGo(t 
 	if u.hasPin(6) || u.hasPin(1) {
 		t.Fatalf("pins #6 and #1 not out of view above and below it:\n%s", u.screen())
 	}
-	body := func() []string { return strings.Split(u.screen(), "\n")[1:] }
-	before := body()
+	// The pins-above line counts the pins above the view, so it changes while the pins under it stay still.
+	body := func() []string { return strings.Split(u.screen(), "\n")[u.m.bodyTop():] }
+	above := func() string { return strings.TrimSpace(strings.Split(u.screen(), "\n")[pinsAboveY]) }
+	before, aboveBefore := body(), above()
 
 	u.addPin("seven")
 	u.addPin("eight")
@@ -161,6 +163,11 @@ func TestSort_NewestFirstKeepsAViewScrolledDownStillWhilePinsAboveItComeAndGo(t 
 	if after := body(); !slices.Equal(after, before) {
 		t.Errorf("view moved when pins above it came and went:\n%s\nwant:\n%s",
 			strings.Join(after, "\n"), strings.Join(before, "\n"))
+	}
+	aboveAfter := above()
+	if !strings.Contains(aboveBefore, "↑ 3 pins above") || !strings.Contains(aboveAfter, "↑ 4 pins above") {
+		t.Errorf("pins-above line before %q, after %q; want 3 pins above (#6, #5, #4), then 4 (#8, #7, #5, #4)",
+			aboveBefore, aboveAfter)
 	}
 	u.press("g")
 	u.wantOrder(8, 7)

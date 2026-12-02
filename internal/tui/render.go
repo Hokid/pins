@@ -54,6 +54,9 @@ type layout struct {
 	regions []region
 }
 
+// marginLine puts s after a column of margin, cut with … to width columns.
+func marginLine(s string, width int) string { return " " + ansi.Truncate(s, max(width, 0), "…") }
+
 // pinWidth leaves one column of margin on each side of a pin.
 func (m *model) pinWidth() int { return max(m.width-2, 24) }
 

@@ -136,6 +136,7 @@ func shortcutsColumn() []string {
 		{"click #N", "copy the pin number"},
 		{"click the ID", "copy the session ID"},
 		{"click Pin number", "show newest/oldest pin first"},
+		{"click pins above", "go to the first pin"},
 		{"click Help", "this help"},
 		{"double-click", "open the pin in full"},
 		{"drag on text", "copy it (copy on select)"},
@@ -167,6 +168,7 @@ const (
 	partOpen
 	partWatchers
 	partSort
+	partPinsAbove
 	partFocused
 	partChecked
 	partResolve
@@ -174,26 +176,29 @@ const (
 	partLines
 )
 
-// guideColumn draws a sample screen with the TUI's own header, sort bar and pin drawing, numbered markers pointing at
-// its parts, and what each number is.
+// guideColumn draws a sample screen scrolled past its first pin, with the TUI's own header, sort bar, pins-above line
+// and pin drawing, numbered markers pointing at its parts, and what each number is.
 func guideColumn(dark bool) []string {
 	const id = "cymbal"
-	counts := "2 open" + headerSep + "1 watcher"
+	counts := "3 open" + headerSep + "1 watcher"
 	headerMarks := markerRow(partID,
 		1,
 		1+ansi.StringWidth(idBadge(id)+headerSep),
 		guideWidth-1-ansi.StringWidth(counts),
 		guideWidth-1-ansi.StringWidth("1 watcher"),
 	)
-	lines := []string{headingStyle.Render("Screen guide"), headerMarks, headerLine(guideWidth, id, []string{"1 selected"}, 2, 1), ""}
-	lines = append(lines, padTo(sortBar(guideWidth-2, oldestFirst, dark), guideWidth)+marker(partSort), "")
+	lines := []string{headingStyle.Render("Screen guide"), headerMarks, headerLine(guideWidth, id, []string{"1 selected"}, 3, 1), ""}
+	lines = append(lines,
+		padTo(sortBar(guideWidth-2, oldestFirst, dark), guideWidth)+marker(partSort),
+		padTo(pinsAboveLine(guideWidth-2, 1), guideWidth)+marker(partPinsAbove),
+	)
 
-	focused, _ := drawPin(1, []string{"Which database?"}, 14, guideWidth-2, pinState{focused: true})
+	focused, _ := drawPin(2, []string{"Which database?"}, 14, guideWidth-2, pinState{focused: true})
 	focused[0] = padTo(focused[0], guideWidth) + marker(partFocused)
 	focused[len(focused)-1] = padTo(focused[len(focused)-1], guideWidth) + marker(partLines)
 	lines = append(lines, focused...)
 
-	selected, regions := drawPin(2, []string{"Approve the schema"}, 0, guideWidth-2, pinState{selected: true, edited: true})
+	selected, regions := drawPin(3, []string{"Approve the schema"}, 0, guideWidth-2, pinState{selected: true, edited: true})
 	// The ✓ follows the corner, the border and a space; Resolve is the pin's second clickable region.
 	lines = append(lines, markerRow(partChecked, 1+ansi.StringWidth("╭─ "), regions[1].x0))
 	lines = append(lines, selected...)
@@ -208,8 +213,9 @@ func guideColumn(dark bool) []string {
 		{partOpen, []string{"Open pins in this session"}},
 		{partWatchers, []string{"Watchers: programs following this session,", "usually your agent. A message needs one"}},
 		{partSort, []string{"Sort: click Pin number or press O to show", "the newest or the oldest pin first"}},
+		{partPinsAbove, []string{"Pins above the view, once you scroll down:", "click it or press g to go to the first pin"}},
 		{partFocused, []string{"Focused pin: heavy border, ↑↓ moves focus"}},
-		{partChecked, []string{"✓ marks a selected pin; #2 is its number,", "click it to copy; edited: its text changed"}},
+		{partChecked, []string{"✓ marks a selected pin; #3 is its number,", "click it to copy; edited: its text changed"}},
 		{partResolve, []string{"Resolve this pin only"}},
 		{partFooter, []string{
 			"Footer: this help, whether copy on select", "and the bell are on, and for a moment what", "your last action did",

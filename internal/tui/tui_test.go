@@ -315,11 +315,11 @@ func TestHelp_InAWidePaneShowsTheShortcutsBesideTheScreenGuide(t *testing.T) {
 		"Keyboard shortcuts", "↑↓ j k", "move between pins", "r enter", "turn the bell on/off",
 		"turn copy on select on/off", "show newest/oldest pin first", "?", "this help",
 		"Mouse", "click a pin", "focus it", "click Resolve", "resolve that pin", "click the ID", "click Pin number",
-		"drag on text", "wheel",
-		"cymbal ⧉", "1 selected", "2 open · 1 watcher", "Sort  [ Pin number ↑ ]", "Which database?", "✓ #2",
-		"Approve the schema", "[ ? Help ]", toggles,
-		" 1 Session ID: click it or press c to copy", " 5 Sort: click Pin number or press O", " 9 Footer: this help",
-		"10 A pin shows up to",
+		"click pins above", "go to the first pin", "drag on text", "wheel",
+		"cymbal ⧉", "1 selected", "3 open · 1 watcher", "Sort  [ Pin number ↑ ]", "↑ 1 pin above, click to go to top",
+		"Which database?", "✓ #3", "Approve the schema", "[ ? Help ]", toggles,
+		" 1 Session ID: click it or press c to copy", " 5 Sort: click Pin number or press O",
+		" 6 Pins above the view, once you scroll down", "10 Footer: this help", "11 A pin shows up to",
 	)
 	if line, _ := u.lineWith("Keyboard shortcuts"); !strings.Contains(line, "Screen guide") {
 		t.Errorf("line %q: want the shortcuts and the screen guide side by side", line)
@@ -605,6 +605,35 @@ func TestScroll_WheelScrollsThreeLines(t *testing.T) {
 	}
 }
 
+func TestScroll_PinsAboveLineCountsThePinsAboveTheView(t *testing.T) {
+	u := short(t)
+	line := func() string { return strings.TrimSpace(strings.Split(u.screen(), "\n")[pinsAboveY]) }
+
+	atTop := line()
+	u.send(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	oneCut := line()
+	u.press("G")
+	atEnd := line()
+
+	if atTop != "" || !strings.Contains(oneCut, "↑ 1 pin above, click to go to top") ||
+		!strings.Contains(atEnd, "↑ 2 pins above") {
+		t.Errorf("pins-above line at the top %q, after a wheel notch %q, at the end %q; "+
+			"want blank, then 1 pin above, then 2 pins above", atTop, oneCut, atEnd)
+	}
+}
+
+func TestScroll_PinsAboveLineIsCutWithAnEllipsisInANarrowPane(t *testing.T) {
+	u := short(t)
+	u.resize(20, 10)
+	u.press("G")
+
+	line, _ := u.lineWith("↑")
+
+	if ansi.StringWidth(line) != 20 || !strings.HasSuffix(line, "…") {
+		t.Errorf("pins-above line in a 20-column pane = %q, want it cut to 20 columns, ending in …", line)
+	}
+}
+
 // click left-clicks the first cell of target on the screen line that contains lineText.
 func (u *ui) click(lineText, target string) {
 	u.t.Helper()
@@ -647,6 +676,44 @@ func TestClick_OnAPinNumberOrTheSessionIDCopiesIt(t *testing.T) {
 	want := []string{"#2", u.id, u.id}
 	if !slices.Equal(u.fx.copied, want) {
 		t.Errorf("copied %q, want %q", u.fx.copied, want)
+	}
+}
+
+func TestClick_OnThePinsAboveLineGoesToTheFirstPin(t *testing.T) {
+	u := short(t)
+	u.press("G")
+
+	u.click("pins above", "pins above")
+
+	if !u.hasPin(1) || !u.focused(1) {
+		t.Errorf("after clicking the pins-above line: want #1 in view and focused:\n%s", u.screen())
+	}
+}
+
+func TestClick_OnThePinsAboveLineDoesNothingWhileItIsBlank(t *testing.T) {
+	u := open(t, "one", "two", "three")
+	u.press("j")
+
+	u.send(tea.MouseClickMsg{X: 30, Y: pinsAboveY, Button: tea.MouseLeft})
+
+	if !u.focused(2) {
+		t.Errorf("a click on the blank pins-above line moved focus off #2:\n%s", u.screen())
+	}
+}
+
+func TestClick_OnThePinsAboveLineDoesNothingUnderAPromptOrADialog(t *testing.T) {
+	quitting := openMemory(t, "one", "two", "three")
+	quitting.resize(60, 10)
+	quitting.press("G", "q")
+	helping := short(t)
+	helping.press("G", "?")
+
+	for name, u := range map[string]*ui{"the quit question": quitting, "the help": helping} {
+		u.send(tea.MouseClickMsg{X: 30, Y: pinsAboveY, Button: tea.MouseLeft})
+		u.press("esc")
+		if !u.focused(3) || u.hasPin(1) {
+			t.Errorf("a click on the pins-above line under %s went to the first pin:\n%s", name, u.screen())
+		}
 	}
 }
 
@@ -1292,7 +1359,7 @@ func TestHelp_ScrollsWithTheWheel(t *testing.T) {
 	u.resize(60, 18)
 	u.press("?")
 
-	for range 5 {
+	for range 6 {
 		u.send(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 	}
 
