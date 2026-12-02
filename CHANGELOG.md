@@ -5,6 +5,14 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
 
 ## 2026-12-02
 
+### Show how many pins are above the view, and go back to the top with a click
+
+- Once the pins are scrolled down, the line under the sort bar counts the pins above the view, as in
+  `↑ 2 pins above, click to go to top`. A pin cut off at the top counts as above. At the top of the pins the line
+  stays blank.
+- A click on the line focuses the first pin and scrolls to the top, as `g` and Home do.
+- The help lists the click, and its screen guide shows the line.
+
 ### Trim CLAUDE.md to what the code doesn't say
 
 - CLAUDE.md keeps only what the code can't tell: the commands a change must pass, the rules for the skills, agent
