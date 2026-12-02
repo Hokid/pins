@@ -85,14 +85,23 @@ func (s *Session) List() ([]store.Pin, error) {
 	return pins, nil
 }
 
-func (s *Session) Edit(n int, text string) error {
+func (s *Session) Edit(n int, text string) error { return s.edit(n, nil, text) }
+
+// EditIf replaces the text of open pin n only while it still holds old, and returns store.ErrChanged otherwise.
+func (s *Session) EditIf(n int, old, text string) error { return s.edit(n, &old, text) }
+
+func (s *Session) edit(n int, old *string, text string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := store.CheckPinNumber(n, s.last); err != nil {
 		return err
 	}
-	if _, open := s.pins[n]; !open {
+	current, open := s.pins[n]
+	if !open {
 		return store.PinResolved(n)
+	}
+	if old != nil && current != *old {
+		return store.PinChanged(n)
 	}
 	s.pins[n] = text
 	return nil

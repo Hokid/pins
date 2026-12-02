@@ -26,6 +26,7 @@ type Session interface {
 	ID() string
 	Memory() bool
 	List() ([]store.Pin, error)
+	EditIf(n int, old, text string) error
 	Resolve(n int) (text string, wasOpen bool, err error)
 	Restore(p store.Pin) error
 	Record(e store.Event) error

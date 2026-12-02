@@ -276,6 +276,44 @@ func TestEdit_RefusesAResolvedPinAndLeavesItResolved(t *testing.T) {
 	}
 }
 
+func TestEditIf_ReplacesTheTextWhileThePinStillHoldsWhatTheCallerRead(t *testing.T) {
+	s, id := newSession(t)
+	mustAdd(t, s, id, "- [ ] one")
+
+	must(t, s.EditIf(id, 1, "- [ ] one", "- [x] one"))
+
+	if got := mustList(t, s, id); !slices.Equal(got, []Pin{{N: 1, Text: "- [x] one"}}) {
+		t.Errorf("List() = %v, want the new text", got)
+	}
+}
+
+func TestEditIf_RefusesAndKeepsAChangeMadeSinceTheCallerRead(t *testing.T) {
+	s, id := newSession(t)
+	mustAdd(t, s, id, "- [ ] one")
+	must(t, s.Edit(id, 1, "- [ ] one\n- [ ] two"))
+
+	err := s.EditIf(id, 1, "- [ ] one", "- [x] one")
+
+	if !errors.Is(err, ErrChanged) || err.Error() != "#1 changed in the meantime" {
+		t.Errorf("EditIf(1) error = %v, want %q", err, "#1 changed in the meantime")
+	}
+	if got := mustList(t, s, id); !slices.Equal(got, []Pin{{N: 1, Text: "- [ ] one\n- [ ] two"}}) {
+		t.Errorf("List() = %v, want the other edit kept", got)
+	}
+}
+
+func TestEditIf_RefusesAResolvedPin(t *testing.T) {
+	s, id := newSession(t)
+	mustAdd(t, s, id, "one")
+	if _, _, err := s.Resolve(id, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.EditIf(id, 1, "one", "two"); !errors.Is(err, ErrResolved) {
+		t.Errorf("EditIf(1) error = %v, want ErrResolved", err)
+	}
+}
+
 func TestEdit_RejectsANumberNeverHandedOut(t *testing.T) {
 	s, id := newSession(t)
 	mustAdd(t, s, id, "one")

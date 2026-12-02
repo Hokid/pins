@@ -20,7 +20,7 @@ of scrolling back or asking you to repeat yourself.
 
 ## Starting
 
-- Before your first pins tool call in a conversation, call `check` with `skill` 6. It checks that this skill matches
+- Before your first pins tool call in a conversation, call `check` with `skill` 7. It checks that this skill matches
   the installed pins. Anything but `ok` means don't use pins: tell the user what it returned (usually to run
   `pins update`). An `ok` that mentions a newer skill is fine to use; pass that note on to the user once.
 - If the user gave you a session ID, use it.
@@ -41,7 +41,8 @@ of scrolling back or asking you to repeat yourself.
 | `check` with `skill` | `ok`, or what's wrong |
 | `pane` with optional `session`, `memory` | the session ID, then whether the pane opened |
 
-Pin text is Markdown and is shown rendered. Make the first line a short summary: `list` shows only that line.
+Pin text is Markdown and is shown rendered. Make the first line a short summary: `list` shows only that line. A
+task list (`- [ ] …`) shows checkboxes the user can tick in the TUI, for picking options or tracking steps.
 
 When what a pin asks or says changes (the user answered part of a question, or you got a detail wrong), `edit` it
 rather than pinning it again: it keeps its number, and the TUI marks it `edited`. `edit` replaces the whole text, so
@@ -58,6 +59,11 @@ A line with a message, `aardvark: message from the user about #2, #3: …` or
 `aardvark: #4 resolved by the user, with a message: …`, is the user writing to you about those pins, just as if
 they had typed it in chat. Act on it and reply as you would to a chat message. The message's further lines are
 indented under the first.
+
+A line like `aardvark: #3 edited by the user:` followed by an indented diff means the user changed the pin's text in
+the TUI, for example by ticking a checkbox. The pin now holds the text after the change: apply the diff to your copy
+of it before you `edit` the pin, or your edit undoes it. Take a tick as you take a resolved pin: at most one short
+line, and no work on your own unless it was what you were waiting for, since the user may tick more.
 
 When Claude Code restarts in a conversation that used pins, you're told which sessions it used and asked to load
 this skill; loading it starts the watcher for them. Carry on with those sessions and say one short line.

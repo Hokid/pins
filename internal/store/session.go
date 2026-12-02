@@ -14,6 +14,7 @@ func (d *DiskSession) Memory() bool                               { return false
 func (d *DiskSession) Add(text string) (int, error)               { return d.s.Add(d.id, text) }
 func (d *DiskSession) List() ([]Pin, error)                       { return d.s.List(d.id) }
 func (d *DiskSession) Edit(n int, text string) error              { return d.s.Edit(d.id, n, text) }
+func (d *DiskSession) EditIf(n int, old, text string) error       { return d.s.EditIf(d.id, n, old, text) }
 func (d *DiskSession) Resolve(n int) (string, bool, error)        { return d.s.Resolve(d.id, n) }
 func (d *DiskSession) Restore(p Pin) error                        { return d.s.Restore(d.id, p) }
 func (d *DiskSession) Record(e Event) error                       { return d.s.AppendEvent(d.id, e) }

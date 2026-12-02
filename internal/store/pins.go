@@ -47,7 +47,13 @@ func (s *Store) Add(id, text string) (int, error) {
 }
 
 // Edit replaces the text of open pin n.
-func (s *Store) Edit(id string, n int, text string) error {
+func (s *Store) Edit(id string, n int, text string) error { return s.edit(id, n, nil, text) }
+
+// EditIf replaces the text of open pin n only while it still holds old, and returns ErrChanged otherwise, so an
+// edit based on what the pin held can't undo a change made since.
+func (s *Store) EditIf(id string, n int, old, text string) error { return s.edit(id, n, &old, text) }
+
+func (s *Store) edit(id string, n int, old *string, text string) error {
 	dir, err := s.sessionPath(id)
 	if err != nil {
 		return err
@@ -66,10 +72,14 @@ func (s *Store) Edit(id string, n int, text string) error {
 	if err := CheckPinNumber(n, last); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(dir, pinFile(n))); errors.Is(err, fs.ErrNotExist) {
+	current, err := os.ReadFile(filepath.Join(dir, pinFile(n)))
+	if errors.Is(err, fs.ErrNotExist) {
 		return PinResolved(n)
 	} else if err != nil {
 		return err
+	}
+	if old != nil && string(current) != *old {
+		return PinChanged(n)
 	}
 	return writeFileAtomic(dir, pinFile(n), []byte(text))
 }
@@ -150,6 +160,12 @@ var ErrResolved = errors.New("already resolved")
 
 // PinResolved returns ErrResolved for pin n.
 func PinResolved(n int) error { return fmt.Errorf("#%d is %w", n, ErrResolved) }
+
+// ErrChanged means the pin's text changed since the caller read it.
+var ErrChanged = errors.New("changed in the meantime")
+
+// PinChanged returns ErrChanged for pin n.
+func PinChanged(n int) error { return fmt.Errorf("#%d %w", n, ErrChanged) }
 
 // CheckPinNumber returns ErrNoSuchPin unless the session handed out pin n, last being the last number it handed out.
 func CheckPinNumber(n, last int) error {

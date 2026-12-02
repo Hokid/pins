@@ -146,6 +146,23 @@ func TestStep_PassesOnTheUsersMessageWithEachLineIndented(t *testing.T) {
 	}
 }
 
+func TestStep_PassesOnTheUsersEditAsAnIndentedDiff(t *testing.T) {
+	st := store.New(t.TempDir())
+	id := newSession(t, st)
+	must(t, st.Link(agent, id))
+	w := ForAgent(st, agent, self)
+	w.Step()
+
+	diff := "@@ -3,2 +3,2 @@\n - [ ] add email\n-- [ ] drop legacy\n+- [x] drop legacy"
+	must(t, st.AppendEvent(id, store.Event{Kind: store.EventEdited, Nums: []int{3}, Text: diff}))
+	got := w.Step()
+
+	want := []string{id + ": #3 edited by the user:\n  @@ -3,2 +3,2 @@\n   - [ ] add email\n  -- [ ] drop legacy\n  +- [x] drop legacy"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Step = %q, want %q", got, want)
+	}
+}
+
 func TestStep_RecordsItselfOnEachSessionItFollowsAndLeavesWhenUnlinked(t *testing.T) {
 	st := store.New(t.TempDir())
 	id := newSession(t, st)

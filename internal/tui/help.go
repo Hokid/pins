@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -70,9 +71,14 @@ func (h *helpDialog) layout(m *model, p helpPage) (hints []string, rows int) {
 // don't fit in a pane height lines high, and returns them with how many lines of content fit. The box leaves the
 // header and the footer visible, and its borders and the divider above the hints take a line each.
 func fitDialog(keys []string, n, width, height int) (hints []string, rows int) {
-	hints = hintLines(keys, width)
+	return fitHints(func(keys []string) []string { return hintLines(keys, width) }, keys, n, height)
+}
+
+// fitHints is fitDialog with the keys laid out into hint lines by linesOf.
+func fitHints(linesOf func(keys []string) []string, keys []string, n, height int) (hints []string, rows int) {
+	hints = linesOf(keys)
 	if rows = max(height-5-len(hints), 1); n > rows {
-		hints = hintLines(append([]string{"{↑↓} scroll"}, keys...), width)
+		hints = linesOf(append([]string{"{↑↓} scroll"}, keys...))
 		rows = max(height-5-len(hints), 1)
 	}
 	return hints, rows
@@ -142,9 +148,15 @@ func shortcutsColumn() []string {
 		{"drag on text", "copy it (copy on select)"},
 		{"wheel", "scroll"},
 	}
-	// One second column for both tables, so they read as one list.
+	controls := [][2]string{
+		{"c", "turn controls on/off"},
+		{"tab shift+tab", "move between controls"},
+		{"space", "toggle the focused checkbox"},
+		{"click a checkbox", "toggle it while controls on"},
+	}
+	// One second column for all the tables, so they read as one list.
 	col := 0
-	for _, r := range append(keys, mouse...) {
+	for _, r := range slices.Concat(keys, mouse, controls) {
 		col = max(col, ansi.StringWidth(r[0])+2)
 	}
 	lines := []string{headingStyle.Render("Keyboard shortcuts")}
@@ -153,6 +165,10 @@ func shortcutsColumn() []string {
 	}
 	lines = append(lines, "", headingStyle.Render("Mouse"))
 	for _, r := range mouse {
+		lines = append(lines, padTo(r[0], col)+r[1])
+	}
+	lines = append(lines, "", headingStyle.Render("Full pin controls (checkboxes)"))
+	for _, r := range controls {
 		lines = append(lines, padTo(r[0], col)+r[1])
 	}
 	return lines
@@ -172,6 +188,7 @@ const (
 	partFocused
 	partChecked
 	partResolve
+	partBoxes
 	partFooter
 	partLines
 )
@@ -198,7 +215,9 @@ func guideColumn(dark bool) []string {
 	focused[len(focused)-1] = padTo(focused[len(focused)-1], guideWidth) + marker(partLines)
 	lines = append(lines, focused...)
 
-	selected, regions := drawPin(3, []string{"Approve the schema"}, 0, guideWidth-2, pinState{selected: true, edited: true})
+	body := dimTicked([]string{"Approve the schema", tickedMark + "add users.email", untickedMark + "drop legacy_id"})
+	selected, regions := drawPin(3, body, 0, guideWidth-2, pinState{selected: true, edited: true})
+	selected[2] = padTo(selected[2], guideWidth) + marker(partBoxes)
 	// The ✓ follows the corner, the border and a space; Resolve is the pin's second clickable region.
 	lines = append(lines, markerRow(partChecked, 1+ansi.StringWidth("╭─ "), regions[1].x0))
 	lines = append(lines, selected...)
@@ -215,8 +234,11 @@ func guideColumn(dark bool) []string {
 		{partSort, []string{"Sort: click Pin number or press O to show", "the newest or the oldest pin first"}},
 		{partPinsAbove, []string{"Pins above the view, once you scroll down:", "click it or press g to go to the first pin"}},
 		{partFocused, []string{"Focused pin: heavy border, ↑↓ moves focus"}},
-		{partChecked, []string{"✓ marks a selected pin; #3 is its number,", "click it to copy; edited: its text changed"}},
+		{partChecked, []string{
+			"✓ marks a selected pin; #3 is its number,", "click it to copy; edited: your agent", "changed its text",
+		}},
 		{partResolve, []string{"Resolve this pin only"}},
+		{partBoxes, []string{"Checkboxes: a ticked one is dimmed. In the", "full pin, press c, then space ticks one"}},
 		{partFooter, []string{
 			"Footer: this help, whether copy on select", "and the bell are on, and for a moment what", "your last action did",
 		}},

@@ -102,12 +102,15 @@ func (w *Watcher) leave(id string) {
 	w.st.RemoveWatcher(id, w.self)
 }
 
-// describe words an event for the agent. A message's further lines are indented so they read as part of it.
+// describe words an event for the agent. The further lines of a message, and an edit's diff, are indented so they
+// read as part of it.
 func describe(id string, e store.Event) string {
 	text := strings.ReplaceAll(e.Text, "\n", "\n  ")
 	switch {
 	case e.Kind == store.EventMessage:
 		return fmt.Sprintf("%s: message from the user about %s: %s", id, pinList(e.Nums), text)
+	case e.Kind == store.EventEdited:
+		return fmt.Sprintf("%s: %s edited by the user:\n  %s", id, pinList(e.Nums), text)
 	case e.Text != "":
 		return fmt.Sprintf("%s: %s %s by the user, with a message: %s", id, pinList(e.Nums), e.Kind, text)
 	}

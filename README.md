@@ -14,8 +14,9 @@ in view instead of scrolling away with the chat. There you resolve each pin once
 message back.
 
 pins is built for Linux and macOS, and tested on Linux with Claude Code. Codex and Gemini CLI can use it too, but they
-are untested and more limited: nothing tells the agent what you do in the TUI, so your messages don't reach it, and it
-learns which pins you resolved only when it checks the list. It's a young project, so expect changes.
+are untested and more limited: nothing tells the agent what you do in the TUI, so your messages and ticked checkboxes
+don't reach it, and it learns which pins you resolved only when it checks the list. It's a young project, so expect
+changes.
 
 ## Quick start
 

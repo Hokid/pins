@@ -67,6 +67,26 @@ func TestMemory_AgentsPinAndResolveThroughTheSocket(t *testing.T) {
 	}
 }
 
+func TestSession_EditIfReplacesTheTextOnlyWhileItIsUnchanged(t *testing.T) {
+	s := start(t, store.New(t.TempDir()), "")
+	if _, err := s.Add("- [ ] one"); err != nil {
+		t.Fatal(err)
+	}
+
+	first := s.EditIf(1, "- [ ] one", "- [x] one")
+	stale := s.EditIf(1, "- [ ] one", "- [ ] one, revised")
+
+	if first != nil {
+		t.Fatalf("EditIf on the unchanged text: %v", first)
+	}
+	if !errors.Is(stale, store.ErrChanged) {
+		t.Errorf("EditIf on text that changed since: %v, want ErrChanged", stale)
+	}
+	if pins, _ := s.List(); !reflect.DeepEqual(pins, []store.Pin{{N: 1, Text: "- [x] one"}}) {
+		t.Errorf("List = %v, want only the first edit", pins)
+	}
+}
+
 func TestMemory_StoresNothingOnDisk(t *testing.T) {
 	root := t.TempDir()
 	st := store.New(root)

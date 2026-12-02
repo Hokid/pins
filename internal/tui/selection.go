@@ -116,15 +116,23 @@ func (m *model) frameOf(s *selection) (frame, bool) {
 	return m.listFrame(s.n)
 }
 
-// onPress handles a press of the left button: a click on what is under it, and with copy on select on, the start of
-// a drag over a pin's text.
+// onPress handles a press of the left button: a click on what is under it, a tick on a checkbox of the full pin while
+// its controls are on, and with copy on select on, the start of a drag over a pin's text.
 func (m *model) onPress(x, y int) tea.Cmd {
 	m.sel = nil
 	if m.dialog != nil {
-		if m.settings.CopyOnSelect {
-			if v, f, ok := m.viewFrame(); ok && f.contains(x, y, m.pinViewWidth()-4) {
-				m.sel = &selection{n: v.n, inView: true, from: f.pos(x, y), to: f.pos(x, y)}
+		v, f, ok := m.viewFrame()
+		if !ok || !f.contains(x, y, m.pinViewWidth()-4) {
+			return nil
+		}
+		// The checkboxes answer only while the pin has the keys, not a message dialog under it.
+		if m.dialog == v {
+			if cmd, hit := v.clickBox(m, f.pos(x, y)); hit {
+				return cmd
 			}
+		}
+		if m.settings.CopyOnSelect {
+			m.sel = &selection{n: v.n, inView: true, from: f.pos(x, y), to: f.pos(x, y)}
 		}
 		return nil
 	}

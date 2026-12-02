@@ -164,13 +164,14 @@ func (m *model) markdown(n int, text string, width int) []string {
 	}
 	// Pins supply their own padding, so drop Glamour's document margin.
 	cfg.Document.Margin = new(uint(0))
+	cfg.Task.Unticked, cfg.Task.Ticked = untickedMark, tickedMark
 	out := text
 	if r, err := glamour.NewTermRenderer(glamour.WithStyles(cfg), glamour.WithWordWrap(width)); err == nil {
 		if rendered, err := r.Render(text); err == nil {
 			out = rendered
 		}
 	}
-	lines := trimBlankLines(strings.Split(out, "\n"))
+	lines := dimTicked(trimBlankLines(strings.Split(out, "\n")))
 	m.mdCache[key] = rendered{text, lines}
 	return lines
 }

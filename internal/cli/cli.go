@@ -55,8 +55,8 @@ Getting started:
 
   Only the claude setup is tested. The codex and gemini setups are untested
   and more limited: no watcher follows the session for them, so the agent
-  isn't told what you do in the TUI. Messages can't reach it, and it learns
-  which pins you resolved only when it lists them.
+  isn't told what you do in the TUI. Messages and ticked checkboxes can't
+  reach it, and it learns which pins you resolved only when it lists them.
 
 Usage:
   pins [-s <id>] [--memory]    Open the TUI

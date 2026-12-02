@@ -11,6 +11,7 @@ require (
 	github.com/tidwall/gjson v1.20.7
 	github.com/tidwall/pretty v1.3.0
 	github.com/tidwall/sjson v1.2.11
+	github.com/yuin/goldmark v1.7.8
 	golang.org/x/sys v0.47.0
 )
 
@@ -35,7 +36,6 @@ require (
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect
 	github.com/tidwall/match v1.1.1 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
-	github.com/yuin/goldmark v1.7.8 // indirect
 	github.com/yuin/goldmark-emoji v1.0.5 // indirect
 	golang.org/x/net v0.39.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect

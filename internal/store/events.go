@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// Event is one action the human took in the TUI: resolving pins, restoring them, or sending the agent a message
-// about them. Resolving can carry a message too.
+// Event is one action the human took in the TUI: resolving pins, restoring them, editing one, or sending the agent a
+// message about them. Resolving can carry a message too; an edit's text is the change as a unified diff.
 type Event struct {
 	Kind EventKind `json:"kind"`
 	Nums []int     `json:"nums"`
@@ -27,6 +27,7 @@ const (
 	EventResolved EventKind = "resolved"
 	EventRestored EventKind = "restored"
 	EventMessage  EventKind = "message"
+	EventEdited   EventKind = "edited"
 )
 
 func (e Event) String() string {

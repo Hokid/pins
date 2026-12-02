@@ -307,7 +307,7 @@ func TestHelp_QuestionMarkOrAClickOnTheButtonOpensIt(t *testing.T) {
 
 func TestHelp_InAWidePaneShowsTheShortcutsBesideTheScreenGuide(t *testing.T) {
 	u := open(t, "one")
-	u.resize(100, 40)
+	u.resize(100, 48)
 
 	u.press("?")
 
@@ -316,10 +316,12 @@ func TestHelp_InAWidePaneShowsTheShortcutsBesideTheScreenGuide(t *testing.T) {
 		"turn copy on select on/off", "show newest/oldest pin first", "?", "this help",
 		"Mouse", "click a pin", "focus it", "click Resolve", "resolve that pin", "click the ID", "click Pin number",
 		"click pins above", "go to the first pin", "drag on text", "wheel",
+		"Full pin controls (checkboxes)", "turn controls on/off", "toggle it while controls on",
 		"cymbal ⧉", "1 selected", "3 open · 1 watcher", "Sort  [ Pin number ↑ ]", "↑ 1 pin above, click to go to top",
-		"Which database?", "✓ #3", "Approve the schema", "[ ? Help ]", toggles,
+		"Which database?", "✓ #3", "Approve the schema", "[✓] add users.email", "[ ? Help ]", toggles,
 		" 1 Session ID: click it or press c to copy", " 5 Sort: click Pin number or press O",
-		" 6 Pins above the view, once you scroll down", "10 Footer: this help", "11 A pin shows up to",
+		" 6 Pins above the view, once you scroll down", "10 Checkboxes: a ticked one is dimmed",
+		"11 Footer: this help", "12 A pin shows up to",
 	)
 	if line, _ := u.lineWith("Keyboard shortcuts"); !strings.Contains(line, "Screen guide") {
 		t.Errorf("line %q: want the shortcuts and the screen guide side by side", line)
