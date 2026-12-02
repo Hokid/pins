@@ -5,6 +5,21 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
 
 ## 2026-12-02
 
+### Tick a pin's checkboxes in the TUI, and tell the agent with a diff
+
+- In a pin opened in full, `c` turns on the controls of its checkboxes (task list items, `- [ ]`). Tab and
+  Shift+Tab move between them, and Space or a click on a checkbox ticks or unticks it. Controls start off, so a
+  copy-on-select drag can still start on a checkbox. The controls' keys get a row of their own, apart from the pin's.
+- A tick is saved in the pin's text as `- [x]`. If the agent changed the pin since the TUI read it, the tick is
+  refused and the agent's text is kept.
+- Ticked items are dimmed, in the list and in the full pin.
+- `pins watch` reports the change as `#3 edited by the user:` followed by a unified diff, so the agent sees what
+  changed.
+- The skills tell agents that task lists can be ticked, and to apply the user's change before they edit the pin; the
+  skill version is now 7. Codex and Gemini aren't told about ticks, so their skill asks them to check with the user
+  before editing such a pin.
+- The help lists the new keys and the click, and its screen guide shows a ticked item.
+
 ### Show how many pins are above the view, and go back to the top with a click
 
 - Once the pins are scrolled down, the line under the sort bar counts the pins above the view, as in
