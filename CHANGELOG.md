@@ -3,6 +3,42 @@
 All notable changes to pins. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 one section per release, listing the commits since the release before it, newest first.
 
+## [v0.6.0] - 2026-12-03
+
+### Start the README with how to install pins, list its features, and describe its architecture ([94ebd56](https://github.com/Hokid/pins/commit/94ebd56))
+
+- The README now starts with the install steps, then lists the features, then which platforms and agents are tested
+  and the known limitations, under `Project status`. It speaks of your agent, and names an agent only for what works
+  with that agent alone.
+- `docs/architecture.md` describes how pins works inside: its programs, where it keeps your pins, how what you do in
+  the TUI reaches your agent, and what `pins install` changes for each agent, with a map of the code. The README
+  links it under `Documentation`.
+
+### Install and update pins with a script ([5d58208](https://github.com/Hokid/pins/commit/5d58208))
+
+- `curl -fsSL https://raw.githubusercontent.com/Hokid/pins/main/install.sh | sh` installs the latest release of pins
+  for Linux or macOS, or updates it, after checking it against the release's checksums. It puts `pins` in
+  `~/.local/bin`; `PINS_INSTALL_DIR` and `PINS_VERSION` pick another folder or release.
+- If that folder isn't on your PATH, the script asks before adding it to your shell's startup file. After an update,
+  it runs `pins update`, which asks before it brings your agent setups up to date.
+- When pins is older than your agent's skill, `pins check` now suggests the install script as well as `go install`.
+
+### Add a script that installs the tools for working on pins ([1043183](https://github.com/Hokid/pins/commit/1043183))
+
+- `scripts/bootstrap.sh` lists the tools for working on pins: Go, git-cliff and GoReleaser, and tmux if you want it.
+  It asks before it installs the ones that are missing, and leaves the installed ones as they are.
+- Go comes from go.dev into `/usr/local/go`, git-cliff and GoReleaser are their official release binaries, checked
+  against their checksums, in `~/.local/bin`, and tmux comes from the system's package manager.
+
+### Publish each release on GitHub, with binaries and its changelog ([a419907](https://github.com/Hokid/pins/commit/a419907))
+
+- Pushing a version tag publishes a GitHub release with pins binaries for Linux and macOS, on amd64 and arm64, and
+  the release's changelog section as its notes.
+- `CHANGELOG.md` is now written only when a release is made: one section per version, with its date, listing each
+  commit since the release before it with a link to the commit. The entries from v0.1.0 to v0.5.0 are grouped under
+  their releases.
+- `scripts/release.sh vX.Y.Z` prepares a release: it writes the changelog, commits it and tags that commit.
+
 ## [v0.5.0] - 2026-12-02
 
 ### Tick a pin's checkboxes in the TUI, and tell the agent with a diff ([b9276f1](https://github.com/Hokid/pins/commit/b9276f1))
@@ -104,6 +140,7 @@ one section per release, listing the commits since the release before it, newest
 
 ### Init commit ([bd3568c](https://github.com/Hokid/pins/commit/bd3568c))
 
+[v0.6.0]: https://github.com/Hokid/pins/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/Hokid/pins/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/Hokid/pins/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/Hokid/pins/compare/v0.2.0...v0.3.0
