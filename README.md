@@ -109,7 +109,7 @@ TUI once it's dealt with.
 
 ## Credits
 
-Built with [Bubble Tea](https://github.com/charmbracelet/bubbletea),
+Built with [Bubble Tea](https://github.com/charmbracelet/bubbletea), [Bubbles](https://github.com/charmbracelet/bubbles),
 [Lip Gloss](https://github.com/charmbracelet/lipgloss) and [Glamour](https://github.com/charmbracelet/glamour).
 Session IDs are drawn from the [EFF Short Wordlist 2](https://www.eff.org/dice) by the Electronic Frontier
 Foundation, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
