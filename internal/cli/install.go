@@ -181,7 +181,9 @@ func checkSkill(skill, oldest, current int) (string, error) {
 			"ask the user to run: pins update", skill, oldest)
 	case skill > current:
 		return "", fmt.Errorf("this pins is older than your skill (skill %d, this pins knows up to %d); "+
-			"ask the user to update it: go install github.com/hokid/pins/cmd/pins@latest", skill, current)
+			"ask the user to update pins by running its install script again "+
+			"(curl -fsSL https://raw.githubusercontent.com/Hokid/pins/main/install.sh | sh) or, "+
+			"if they installed it with Go, go install github.com/hokid/pins/cmd/pins@latest", skill, current)
 	case skill < current:
 		return fmt.Sprintf("ok (skill %d is available: ask the user to run pins update)", current), nil
 	}

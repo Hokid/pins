@@ -139,7 +139,9 @@ func TestCheckSkill_ComparesTheSkillWithTheVersionsThisPinsAccepts(t *testing.T)
 		{4, "ok (skill 5 is available: ask the user to run pins update)", nil},
 		{2, "", []string{"outdated (skill 2, this pins needs 3 or newer)", "pins update"}},
 		{0, "", []string{"outdated (skill 0, this pins needs 3 or newer)", "pins update"}},
-		{6, "", []string{"older than your skill (skill 6, this pins knows up to 5)", "go install github.com/hokid/pins/cmd/pins@latest"}},
+		{6, "", []string{"older than your skill (skill 6, this pins knows up to 5)",
+			"https://raw.githubusercontent.com/Hokid/pins/main/install.sh | sh",
+			"go install github.com/hokid/pins/cmd/pins@latest"}},
 	}
 	for _, tt := range tests {
 		verdict, err := checkSkill(tt.skill, 3, 5)
