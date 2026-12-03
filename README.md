@@ -5,7 +5,7 @@ Don't lose track of what matters while you work with a coding agent.
 <table>
   <tr>
     <td width="50%"><img src="docs/assets/full-loop.gif" alt="An agent pins a question, an approval and a note into the pins TUI beside it; the user answers the question with a message and resolves the approval, and the agent replies to both"></td>
-    <td width="50%"><img src="docs/assets/tui-tour.gif" alt="The pins TUI: pins arrive, a long pin opens in full, two pins are resolved together and restored, and the help opens with its guide to the screen"></td>
+    <td width="50%"><img src="docs/assets/tui-tour.gif" alt="The pins TUI: pins arrive, a long pin opens in full and two of its checkboxes are ticked, two pins are resolved together and restored, and the help opens with its guide to the screen"></td>
   </tr>
 </table>
 
