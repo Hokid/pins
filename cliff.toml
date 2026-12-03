@@ -1,0 +1,48 @@
+# git-cliff writes CHANGELOG.md from the commit messages: one section per version tag, newest first.
+# https://git-cliff.org/docs/configuration
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to pins. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
+one section per release, listing the commits since the release before it, newest first.
+"""
+# Commit messages here aren't conventional commits: the first line is the entry's heading, the rest its text.
+body = """
+{% if version -%}
+## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else -%}
+## [Unreleased]
+{% endif -%}
+{% for commit in commits %}
+{% set short = commit.id | truncate(length=7, end="") -%}
+### {{ commit.message | split(pat="\n") | first | trim }} ([{{ short }}](https://github.com/Hokid/pins/commit/{{ short }}))
+{% set text = commit.message | split(pat="\n") | slice(start=1) | join(sep="\n") | trim -%}
+{% if text %}
+{{ text }}
+{% endif -%}
+{% endfor %}
+"""
+footer = """
+{% for release in releases | filter(attribute="version") -%}
+{% if not loop.first %}
+{% endif -%}
+{% if release.previous.version -%}
+[{{ release.version }}]: https://github.com/Hokid/pins/compare/{{ release.previous.version }}...{{ release.version }}
+{%- else -%}
+[{{ release.version }}]: https://github.com/Hokid/pins/releases/tag/{{ release.version }}
+{%- endif %}
+{%- endfor %}"""
+trim = false
+
+[git]
+conventional_commits = false
+filter_unconventional = false
+commit_parsers = [
+  # Commits that only carry the changelog: the release commit, and the per-commit hooks used before v0.6.0.
+  { message = '^Release v[0-9]', skip = true },
+  { message = '^Update changelog$', skip = true },
+]
+tag_pattern = "v[0-9].*"
+sort_commits = "newest"

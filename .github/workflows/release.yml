@@ -1,0 +1,41 @@
+# Publishes a GitHub release when a version tag is pushed. GoReleaser builds the binaries; the release notes are the
+# tag's section of the changelog, written by git-cliff.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # git-cliff and GoReleaser read the whole history and every tag.
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Write the release notes
+        id: notes
+        uses: orhun/git-cliff-action@v4
+        with:
+          # The version scripts/bootstrap.sh installs, so CI and a release made locally write the same text.
+          version: v2.14.2
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          # Outside the checkout: GoReleaser refuses to release from a working tree with untracked files.
+          OUTPUT: ${{ runner.temp }}/release-notes.md
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean --release-notes ${{ steps.notes.outputs.changelog }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

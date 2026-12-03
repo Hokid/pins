@@ -1,0 +1,30 @@
+# GoReleaser builds the pins binaries for a version tag and publishes them in its GitHub release.
+# https://goreleaser.com/customization/
+version: 2
+
+project_name: pins
+
+builds:
+  - main: ./cmd/pins
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    # No -X flags: Go records the tag as the module version, which `pins version` prints.
+    ldflags:
+      - -s -w
+
+# install.sh downloads these files by name: renaming them breaks it.
+archives:
+  - formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"

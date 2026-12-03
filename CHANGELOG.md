@@ -1,11 +1,11 @@
 # Changelog
 
-Every commit that lands on `main` adds an entry here, made from its commit message by
-`.githooks/changelog.sh`; a commit that changes only files the release leaves out adds none. Newest first.
+All notable changes to pins. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
+one section per release, listing the commits since the release before it, newest first.
 
-## 2026-12-02
+## [v0.5.0] - 2026-12-02
 
-### Tick a pin's checkboxes in the TUI, and tell the agent with a diff
+### Tick a pin's checkboxes in the TUI, and tell the agent with a diff ([b9276f1](https://github.com/Hokid/pins/commit/b9276f1))
 
 - In a pin opened in full, `c` turns on the controls of its checkboxes (task list items, `- [ ]`). Tab and
   Shift+Tab move between them, and Space or a click on a checkbox ticks or unticks it. Controls start off, so a
@@ -20,7 +20,9 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
   before editing such a pin.
 - The help lists the new keys and the click, and its screen guide shows a ticked item.
 
-### Show how many pins are above the view, and go back to the top with a click
+## [v0.4.0] - 2026-12-02
+
+### Show how many pins are above the view, and go back to the top with a click ([36df93d](https://github.com/Hokid/pins/commit/36df93d))
 
 - Once the pins are scrolled down, the line under the sort bar counts the pins above the view, as in
   `↑ 2 pins above, click to go to top`. A pin cut off at the top counts as above. At the top of the pins the line
@@ -28,7 +30,9 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
 - A click on the line focuses the first pin and scrolls to the top, as `g` and Home do.
 - The help lists the click, and its screen guide shows the line.
 
-### Trim CLAUDE.md to what the code doesn't say
+## [v0.3.0] - 2026-12-01
+
+### Trim CLAUDE.md to what the code doesn't say ([6a4076f](https://github.com/Hokid/pins/commit/6a4076f))
 
 - CLAUDE.md keeps only what the code can't tell: the commands a change must pass, the rules for the skills, agent
   material, tests, the help and the README, the commit messages that become changelog entries, and the terminology
@@ -37,7 +41,7 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
   changelog hook's mechanics, which the hook reports itself. The one fact missing from the code, why clicks don't
   use Lip Gloss's compositor hit-testing, is now a comment on the TUI's click regions.
 
-### Sort the pins oldest or newest first in the TUI
+### Sort the pins oldest or newest first in the TUI ([d69784c](https://github.com/Hokid/pins/commit/d69784c))
 
 - A sort bar under the header shows the order of the pins: `[ Pin number ↑ ]` for the oldest first, the default,
   and `[ Pin number ↓ ]` for the newest first. `O` or a click on the button switches the order, keeping focus and
@@ -49,9 +53,9 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
   ascending order, as do `pins ls` and the agents' tools.
 - The help lists the key and the click, and its screen guide describes the sort bar.
 
-## 2026-12-01
+## [v0.2.0] - 2026-12-01
 
-### Copy pin text by dragging over it, and focus a pin with a click
+### Copy pin text by dragging over it, and focus a pin with a click ([71edb0e](https://github.com/Hokid/pins/commit/71edb0e))
 
 - Copy on select, off by default: `s` turns it on or off, and the choice is remembered across restarts like the
   bell's. While it's on, dragging over a pin's text highlights it and copies it on release as plain text, without
@@ -63,7 +67,7 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
 - A click on a pin's text focuses that pin, without scrolling the list. A double-click still opens it.
 - The help lists the new key and mouse actions, and its screen guide describes the footer's new state.
 
-### Keep the full pin open while writing about it, and draw dialog hints inside the box
+### Keep the full pin open while writing about it, and draw dialog hints inside the box ([b1ba181](https://github.com/Hokid/pins/commit/b1ba181))
 
 - `a` in the full pin opens the message dialog under the pin instead of closing it, so the pin stays readable while
   you write. The pin keeps its colours, its border turns grey as the keys go to the message, and the wheel scrolls it.
@@ -73,7 +77,7 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
   the keys bold in the accent colour and what they do in the normal text colour. Under the box they were the same
   grey as the greyed screen behind and blended into it.
 
-### Let agents edit a pin's text
+### Let agents edit a pin's text ([f86d697](https://github.com/Hokid/pins/commit/f86d697))
 
 - `pins edit -s <id> <n> [text]` and the MCP tool `edit` replace an open pin's whole text and keep its number. They
   print `#3 edited`; a resolved pin fails with `#3 is already resolved`. The text comes from the arguments or stdin,
@@ -85,7 +89,7 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
   pin comes back marked `edited`.
 - Both skills teach `edit` (skill version 6; run `pins update`), and Codex's rules allow `pins edit`.
 
-### Add a changelog that git hooks keep up to date on main
+### Add a changelog that git hooks keep up to date on main ([b2cbd82](https://github.com/Hokid/pins/commit/b2cbd82))
 
 - CHANGELOG.md lists every commit on main, newest first: the subject as a heading under the date it landed, the
   body as written, without trailers. It starts with this commit; the history before it built v0.1.0.
@@ -95,3 +99,13 @@ Every commit that lands on `main` adds an entry here, made from its commit messa
   gets none. With uncommitted changelog edits or during a multi-commit cherry-pick the hook skips;
   `.githooks/changelog.sh add <commit>` catches up.
 - `git config core.hooksPath .githooks` enables the hooks once per clone; CLAUDE.md has the rule.
+
+## [v0.1.0] - 2026-11-28
+
+### Init commit ([bd3568c](https://github.com/Hokid/pins/commit/bd3568c))
+
+[v0.5.0]: https://github.com/Hokid/pins/compare/v0.4.0...v0.5.0
+[v0.4.0]: https://github.com/Hokid/pins/compare/v0.3.0...v0.4.0
+[v0.3.0]: https://github.com/Hokid/pins/compare/v0.2.0...v0.3.0
+[v0.2.0]: https://github.com/Hokid/pins/compare/v0.1.0...v0.2.0
+[v0.1.0]: https://github.com/Hokid/pins/releases/tag/v0.1.0
